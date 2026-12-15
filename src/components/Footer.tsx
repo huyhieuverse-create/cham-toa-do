@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, Facebook, Send, X } from 'lucide-react';
+import { CheckCircle2, Facebook, ImagePlus, PenLine, Send, Upload, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { t, FB_URL, stext } from '../i18n';
-import { addSubmission } from '../services/contentStore';
+import { t, FB_URL, stext, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
+import { addSubmission, addContribution, fileToCompressedDataUrl } from '../services/contentStore';
+import { CATEGORIES, COSTS, DISTRICTS, TIMES } from './FilterBar';
+import type { Article, CategoryKey, CostTypeKey, TimeStatusKey } from '../types';
 import { Wordmark } from './Logo';
 import type { NavSignal } from './Header';
 import { Mail, MapPin } from 'lucide-react';
@@ -13,7 +15,8 @@ export function EventModal() {
   const { eventOpen, setEventOpen, lang, showToast } = useApp();
   const [form, setForm] = useState({ name: '', time: '', location: '', source: '' });
   const [sent, setSent] = useState(false);
-  const close = () => { setEventOpen(false); window.setTimeout(() => setSent(false), 300); };
+  const [mode, setMode] = useState<'event' | 'article'>('event');
+  const close = () => { setEventOpen(false); window.setTimeout(() => { setSent(false); setMode('event'); }, 300); };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     addSubmission({ ...form, at: new Date().toISOString() });
@@ -32,13 +35,21 @@ export function EventModal() {
               <button onClick={close} aria-label={t(lang, 'close')} className="p-2 text-meta hover:text-primary"><X size={20} /></button>
             </div>
             <div className="px-6 pb-7 pt-3">
+              {!sent && (
+                <div className="mb-4 flex rounded-full border border-sage/60 bg-white p-1" role="tablist" aria-label="Loại gửi">
+                  <button role="tab" aria-selected={mode === 'event'} onClick={() => setMode('event')} className={`flex-1 rounded-full px-4 py-2 text-[12.5px] font-bold transition-colors ${mode === 'event' ? 'bg-primary text-white' : 'text-primaryDark'}`}>{lang === 'vi' ? 'Gửi sự kiện' : 'Submit event'}</button>
+                  <button role="tab" aria-selected={mode === 'article'} onClick={() => setMode('article')} className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-bold transition-colors ${mode === 'article' ? 'bg-primary text-white' : 'text-primaryDark'}`}><PenLine size={13} />{lang === 'vi' ? 'Đóng góp bài viết' : 'Contribute article'}</button>
+                </div>
+              )}
               {sent ? (
                 <div className="text-center py-8">
                   <CheckCircle2 size={52} className="mx-auto text-accent" />
                   <h2 className="mt-4 font-serif text-[24px] font-bold text-primary">{t(lang, 'submitTitle')}</h2>
-                  <p className="mt-2.5 text-[14.5px] leading-relaxed text-meta max-w-sm mx-auto">{t(lang, 'sentOk')}</p>
+                  <p className="mt-2.5 text-[14.5px] leading-relaxed text-meta max-w-sm mx-auto">{mode === 'article' ? (lang === 'vi' ? 'Cảm ơn bạn! Bài đóng góp đã vào hàng chờ duyệt. Admin sẽ xem xét và đăng lên trang khi phù hợp.' : 'Thank you! Your contribution is in the review queue. An editor will review and publish it when suitable.') : t(lang, 'sentOk')}</p>
                   <button onClick={close} className="mt-6 rounded-full bg-primary text-white px-7 py-3 text-[14px] font-semibold hover:bg-accent transition-colors">{t(lang, 'close')}</button>
                 </div>
+              ) : mode === 'article' ? (
+                <ArticleContribForm input={input} onDone={() => setSent(true)} />
               ) : (
                 <>
                   <h2 className="font-serif text-[26px] font-bold text-primary">{t(lang, 'submitTitle')}</h2>
@@ -69,6 +80,122 @@ export function EventModal() {
         </div>
       )}
     </AnimatePresence>
+  );
+}
+
+/* ---------------- visitor article contribution (goes to the admin review queue) ---------------- */
+function ArticleContribForm({ input, onDone }: { input: string; onDone: () => void }) {
+  const { lang, showToast } = useApp();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [f, setF] = useState({
+    title: '', contactName: '', contactEmail: '', category: 'khac' as CategoryKey, district: DISTRICTS[1],
+    timeStatus: 'dang-dien-ra' as TimeStatusKey, costType: 'mien-phi' as CostTypeKey,
+    startDate: '', endDate: '', datesText: '', address: '', hours: '', price: '',
+    cover: '', excerpt: '', overview: '', highlights: '', experience: '', tips: '', source: '',
+  });
+  const set = (patch: Partial<typeof f>) => setF((s) => ({ ...s, ...patch }));
+  const lblCls = "mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-primary";
+  const onCover = async (file: File | undefined) => { if (!file) return; set({ cover: await fileToCompressedDataUrl(file) }); };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!f.contactName.trim() && !f.contactEmail.trim()) {
+      showToast(lang === 'vi' ? 'Nhập tên hoặc email để admin liên hệ khi duyệt bài' : 'Add a name or email so editors can reach you');
+      return;
+    }
+    const slug = f.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'dong-gop';
+    const paras = (text: string) => text.split(/\n\n+/).filter((x) => x.trim()).map((p) => ({ vi: p, en: p }));
+    const sec = (heading: string, text: string) => ({ heading: { vi: heading, en: heading }, body: paras(text) });
+    const article: Article = {
+      id: 'u' + Date.now(), slug, title: { vi: f.title, en: f.title }, excerpt: { vi: f.excerpt, en: f.excerpt },
+      category: f.category, timeStatus: f.timeStatus,
+      startDate: f.startDate || null, endDate: f.endDate || null,
+      costType: f.costType, priceNote: { vi: f.price || (f.costType === 'mien-phi' ? 'Miễn phí tham quan' : 'Có bán vé — xem chi tiết'), en: f.price },
+      district: f.district, address: f.address, openingHours: { vi: f.hours, en: f.hours },
+      dates: f.datesText, schedule: { vi: '', en: '' },
+      heroImage: f.cover, gallery: f.cover ? [{ src: f.cover, caption: 'Ảnh đóng góp' }] : [],
+      articleSections: [
+        sec('Tổng quan không gian & kiến trúc', f.overview),
+        sec('Điểm nhấn trưng bày / Hiện vật nổi bật', f.highlights),
+        sec('Trải nghiệm thực tế & góc chụp đẹp', f.experience),
+        sec('Kinh nghiệm tham quan', f.tips),
+      ],
+      visitorTips: f.tips.split('\n').filter((x) => x.trim()).map((line) => ({ vi: line, en: line })),
+      tags: [], author: f.contactName.trim() ? `${lang === 'vi' ? 'Bạn đọc' : 'Reader'}: ${f.contactName.trim()}` : (lang === 'vi' ? 'Bạn đọc đóng góp' : 'Reader contribution'),
+      updatedAt: new Date().toLocaleDateString('vi-VN'), createdAt: Date.now(), views: 0, featured: false,
+      mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((f.address + ' ' + f.district + ' Hà Nội').trim())}`,
+      sourceUrl: f.source || '',
+    };
+    addContribution({
+      id: 'c' + Date.now(), kind: 'article', status: 'pending',
+      createdAt: new Date().toISOString(), contactName: f.contactName, contactEmail: f.contactEmail, article,
+    });
+    onDone();
+  };
+
+  return (
+    <>
+      <h2 className="font-serif text-[26px] font-bold text-primary">{lang === 'vi' ? 'Đóng góp bài viết' : 'Contribute an article'}</h2>
+      <p className="mt-1.5 text-[13.5px] text-meta">{lang === 'vi' ? 'Gửi bài về một bảo tàng, triển lãm, workshop hay sự kiện bạn đã trải nghiệm. Bài sẽ vào hàng chờ — admin duyệt rồi mới đăng lên trang.' : 'Send a post about a museum, exhibition, workshop or event you experienced. It enters the review queue — editors publish it after approval.'}</p>
+      <form onSubmit={submit} className="mt-5 space-y-3.5">
+        <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Tiêu đề bài *' : 'Article title *'}</span>
+          <input required value={f.title} onChange={(e) => set({ title: e.target.value })} className={input} placeholder={lang === 'vi' ? 'Ví dụ: Một ngày ở Bảo tàng Dân tộc học' : 'E.g. A day at the Museum of Ethnology'} /></label>
+        <div className="grid sm:grid-cols-2 gap-3.5">
+          <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Tên người gửi' : 'Your name'}</span>
+            <input value={f.contactName} onChange={(e) => set({ contactName: e.target.value })} className={input} /></label>
+          <label className="block"><span className={lblCls}>Email</span>
+            <input type="email" value={f.contactEmail} onChange={(e) => set({ contactEmail: e.target.value })} className={input} placeholder="you@email.com" /></label>
+        </div>
+        <div className="grid grid-cols-2 gap-3.5">
+          <label className="block"><span className={lblCls}>{t(lang, 'category')}</span>
+            <select value={f.category} onChange={(e) => set({ category: e.target.value as CategoryKey })} className={input}>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c][lang]}</option>)}</select></label>
+          <label className="block"><span className={lblCls}>{t(lang, 'district')}</span>
+            <select value={f.district} onChange={(e) => set({ district: e.target.value })} className={input}>{DISTRICTS.map((d) => <option key={d}>{d}</option>)}</select></label>
+          <label className="block"><span className={lblCls}>{t(lang, 'time')}</span>
+            <select value={f.timeStatus} onChange={(e) => set({ timeStatus: e.target.value as TimeStatusKey })} className={input}>{TIMES.map((c) => <option key={c} value={c}>{TIME_LABELS[c][lang]}</option>)}</select></label>
+          <label className="block"><span className={lblCls}>{t(lang, 'cost')}</span>
+            <select value={f.costType} onChange={(e) => set({ costType: e.target.value as CostTypeKey })} className={input}>{COSTS.map((c) => <option key={c} value={c}>{COST_LABELS[c][lang]}</option>)}</select></label>
+        </div>
+        <div className="grid grid-cols-2 gap-3.5">
+          <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Ngày bắt đầu' : 'Start date'}</span>
+            <input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} className={input} /></label>
+          <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Ngày kết thúc' : 'End date'}</span>
+            <input type="date" value={f.endDate} onChange={(e) => set({ endDate: e.target.value })} className={input} /></label>
+        </div>
+        <label className="block"><span className={lblCls}>{t(lang, 'address')}</span>
+          <input value={f.address} onChange={(e) => set({ address: e.target.value })} className={input} placeholder={lang === 'vi' ? 'Số nhà, tên đường…' : 'Street address…'} /></label>
+        <div className="grid sm:grid-cols-2 gap-3.5">
+          <label className="block"><span className={lblCls}>{t(lang, 'openingHours')}</span>
+            <input value={f.hours} onChange={(e) => set({ hours: e.target.value })} className={input} placeholder="08:00 – 17:00" /></label>
+          <label className="block"><span className={lblCls}>{t(lang, 'ticketPrice')}</span>
+            <input value={f.price} onChange={(e) => set({ price: e.target.value })} className={input} placeholder={lang === 'vi' ? '40.000đ; miễn vé cho...' : '40,000đ; free for...'} /></label>
+        </div>
+        <div>
+          <span className={lblCls}>{lang === 'vi' ? 'Ảnh bìa' : 'Cover image'}</span>
+          <div className="flex gap-2">
+            <input value={f.cover.startsWith('data:') ? '' : f.cover} onChange={(e) => set({ cover: e.target.value })} className={input + ' flex-1'} placeholder="https://…" />
+            <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 text-[12.5px] font-semibold text-primaryDark hover:border-primary"><Upload size={14} />{t(lang, 'upload')}</button>
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onCover(e.target.files?.[0])} />
+          </div>
+          {f.cover && <img src={f.cover} alt="" className="mt-2.5 h-36 w-full rounded-xl border border-line object-cover" />}
+        </div>
+        <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Tóm tắt ngắn *' : 'Short summary *'}</span>
+          <textarea required rows={2} value={f.excerpt} onChange={(e) => set({ excerpt: e.target.value })} className={input} /></label>
+        <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Tổng quan không gian & kiến trúc' : 'Space & architecture'}</span>
+          <textarea rows={3} value={f.overview} onChange={(e) => set({ overview: e.target.value })} className={input} /></label>
+        <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Điểm nhấn trưng bày' : 'Highlights'}</span>
+          <textarea rows={3} value={f.highlights} onChange={(e) => set({ highlights: e.target.value })} className={input} /></label>
+        <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Trải nghiệm thực tế' : 'Your experience'}</span>
+          <textarea rows={3} value={f.experience} onChange={(e) => set({ experience: e.target.value })} className={input} /></label>
+        <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Kinh nghiệm tham quan (mỗi dòng 1 mẹo)' : 'Visiting tips (one per line)'}</span>
+          <textarea rows={3} value={f.tips} onChange={(e) => set({ tips: e.target.value })} className={input} placeholder={lang === 'vi' ? 'Gửi xe ở cổng sau\nĐi sáng sớm để vắng' : 'Park at the back gate\nGo early to avoid crowds'} /></label>
+        <label className="block"><span className={lblCls}>{t(lang, 'sourceLink')}</span>
+          <input type="url" value={f.source} onChange={(e) => set({ source: e.target.value })} className={input} placeholder="https://…" /></label>
+        <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary text-white py-3.5 text-[14.5px] font-semibold hover:bg-primaryDark transition-colors">
+          <ImagePlus size={16} /> {lang === 'vi' ? 'Gửi bài chờ duyệt' : 'Submit for review'}
+        </button>
+      </form>
+    </>
   );
 }
 

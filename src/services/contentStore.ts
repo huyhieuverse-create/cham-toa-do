@@ -1,5 +1,6 @@
 import type { StoreData, Article, PhotoEssay, FanPost, SiteSettings } from '../types';
 import { seedStore, defaultSettings } from '../data/seed';
+import { cloudEnabled, fetchStoreRow, pushStoreRow, insertSubmission, fetchSubmissions, updateSubmissionStatus, getAccessToken } from './supabase';
 
 /**
  * contentStore — single persistence boundary.
@@ -116,9 +117,30 @@ function load(): StoreData {
   try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* private mode */ }
   return cache;
 }
-function save() {
+function save(pushCloud = true) {
   try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* quota */ }
   listeners.forEach((l) => l());
+  if (pushCloud && cloudEnabled()) scheduleCloudPush();
+}
+let pushTimer: number | undefined;
+function scheduleCloudPush() {
+  window.clearTimeout(pushTimer);
+  pushTimer = window.setTimeout(() => { if (cache) pushStoreRow(cache).catch(() => { /* offline/RLS */ }); }, 700);
+}
+/** Replace the in-memory store (used when cloud data arrives on boot). */
+export function replaceStore(data: StoreData) {
+  cache = migrateStore(JSON.parse(JSON.stringify(data)));
+  save(false);
+}
+/** Cloud boot: pull the shared store if configured; seed it once an admin is signed in. */
+export async function initCloud(): Promise<void> {
+  if (!cloudEnabled()) return;
+  try {
+    const remote = await fetchStoreRow();
+    if (remote) { replaceStore(remote); return; }
+    const token = await getAccessToken();
+    if (token) await pushStoreRow(load());
+  } catch { /* offline — local data keeps the site working */ }
 }
 export function subscribe(l: Listener) { listeners.add(l); return () => { listeners.delete(l); }; }
 export function getStore(): StoreData { return load(); }
@@ -183,6 +205,45 @@ export function getSubmissions(): Submission[] {
 }
 export function addSubmission(s: Submission) {
   const all = [s, ...getSubmissions()]; try { localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(all)); } catch {}
+  if (cloudEnabled()) insertSubmission({ id: 'ev' + Date.now(), kind: 'event', status: 'pending', payload: s }).catch(() => {});
+}
+
+/* ------- article contributions (visitor posts awaiting admin approval) ------- */
+const CONTRIB_KEY = 'chamtoado.contribs.v1';
+export interface Contribution {
+  id: string;
+  kind: 'article';
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  contactName?: string;
+  contactEmail?: string;
+  article: Article;
+}
+const contribListeners = new Set<() => void>();
+export function subscribeContribs(l: () => void) { contribListeners.add(l); return () => { contribListeners.delete(l); }; }
+function notifyContribs() { contribListeners.forEach((l) => l()); }
+export function getContributions(): Contribution[] {
+  try { const v = JSON.parse(localStorage.getItem(CONTRIB_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function saveContribs(list: Contribution[]) {
+  try { localStorage.setItem(CONTRIB_KEY, JSON.stringify(list)); } catch { /* quota */ }
+  notifyContribs();
+}
+export function addContribution(c: Contribution) {
+  saveContribs([c, ...getContributions()]);
+  if (cloudEnabled()) insertSubmission({ id: c.id, kind: 'article', status: c.status, payload: c }).catch(() => {});
+}
+export function setContributionStatus(id: string, status: Contribution['status']) {
+  saveContribs(getContributions().map((c) => (c.id === id ? { ...c, status } : c)));
+  if (cloudEnabled()) updateSubmissionStatus(id, status).catch(() => {});
+}
+/** contributions stored in the cloud (admin session required) */
+export async function fetchCloudContributions(): Promise<Contribution[]> {
+  if (!cloudEnabled()) return [];
+  const rows = await fetchSubmissions();
+  return rows
+    .filter((r) => r.kind === 'article' && r.payload && typeof r.payload === 'object')
+    .map((r) => ({ ...(r.payload as Contribution), status: (r.status as Contribution['status']) || 'pending' }));
 }
 
 /* ------- client-side image compression for admin uploads ------- */

@@ -1,12 +1,13 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, Camera, ChevronLeft, Download, FileJson, Lock, LogOut, Plus, RotateCcw, Save, Trash2, Upload, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { t, loc, CATEGORY_LABELS, TIME_LABELS } from '../i18n';
+import { t, loc, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
 import type { Article, PhotoEssay, FanPost } from '../types';
 import { CATEGORIES, DISTRICTS, COSTS, TIMES } from '../components/FilterBar';
-import { deleteArticle, deleteEssay, deleteFanPost, exportJSON, fileToCompressedDataUrl, getSubmissions, importJSON, resetToSeed, saveFanPosts, setAnnouncement, setFeatured, setSettings, upsertArticle, upsertEssay, upsertFanPost } from '../services/contentStore';
+import { deleteArticle, deleteEssay, deleteFanPost, exportJSON, fetchCloudContributions, fileToCompressedDataUrl, getContributions, getSubmissions, importJSON, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFeatured, setSettings, subscribeContribs, upsertArticle, upsertEssay, upsertFanPost } from '../services/contentStore';
+import type { Contribution } from '../services/contentStore';
 import { SafeImage, Wordmark } from '../components/Logo';
 import ArticleEditor from './ArticleEditor';
 
@@ -32,10 +33,13 @@ function blankArticle(): Article {
 }
 
 export default function Admin() {
-  const { lang, showToast, store, setLang } = useApp();
+  const { lang, showToast, store, setLang, cloud, supaUser, supaLogin, supaLogout } = useApp();
   const [authed, setAuthed] = useState(() => { try { return sessionStorage.getItem('chamtoado.admin') === '1'; } catch { return false; } });
   const [pass, setPass] = useState('');
-  const [tab, setTab] = useState<'articles' | 'essays' | 'fan' | 'settings' | 'announce' | 'data'>('articles');
+  const [email, setEmail] = useState('');
+  const [contribs, setContribs] = useState<Contribution[]>(() => getContributions());
+  const [expandedContrib, setExpandedContrib] = useState<string | null>(null);
+  const [tab, setTab] = useState<'articles' | 'essays' | 'fan' | 'queue' | 'settings' | 'announce' | 'data'>('articles');
   const [draft, setDraft] = useState<Article | null>(null);
   const [essayDraft, setEssayDraft] = useState<PhotoEssay | null>(null);
   const [ann, setAnn] = useState({ ...store.announcement });
@@ -46,35 +50,62 @@ export default function Admin() {
   const importRef = useRef<HTMLInputElement>(null);
   const submissions = useMemo(() => getSubmissions(), [tab]);
 
-  if (!authed) {
+  useEffect(() => subscribeContribs(() => setContribs(getContributions())), []);
+  useEffect(() => {
+    if (tab !== 'queue' || !cloud || !supaUser) return;
+    fetchCloudContributions().then((rows) => {
+      if (!rows.length) return;
+      setContribs((prev) => {
+        const byId = new Map(prev.map((c) => [c.id, c]));
+        rows.forEach((r) => byId.set(r.id, r));
+        return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      });
+    }).catch(() => {});
+  }, [tab, cloud, supaUser]);
+
+  const pendingCount = contribs.filter((c) => c.status === 'pending').length;
+  const effectiveAuthed = cloud ? !!supaUser : authed;
+
+  if (!effectiveAuthed) {
     return (
       <main className="mx-auto max-w-md px-4 py-20">
         <div className="rounded-3xl border border-line bg-white p-8 shadow-card text-center">
           <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white"><Lock size={24} /></span>
           <h1 className="mt-4 font-serif text-[26px] font-bold text-primary">{t(lang, 'adminTitle')}</h1>
           <p className="mt-1.5 text-[13px] text-meta">CHẤM TOẠ ĐỘ · /admin</p>
-          <form className="mt-6 space-y-3" onSubmit={(e) => {
+          <form className="mt-6 space-y-3" onSubmit={async (e) => {
             e.preventDefault();
+            if (cloud) {
+              const r = await supaLogin(email.trim(), pass);
+              if (!r.ok) showToast(r.error || t(lang, 'wrongPass'));
+              return;
+            }
             if (pass === ADMIN_PASSWORD) { setAuthed(true); try { sessionStorage.setItem('chamtoado.admin', '1'); } catch {} }
             else showToast(t(lang, 'wrongPass'));
           }}>
-            <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder={t(lang, 'password')} className={inp + ' text-center'} autoFocus />
+            {cloud && <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email admin" className={inp + ' text-center'} autoFocus />}
+            <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder={t(lang, 'password')} className={inp + ' text-center'} autoFocus={!cloud} />
             <button className="w-full rounded-full bg-primary text-white py-3 text-[14px] font-semibold hover:bg-accent transition-colors">{t(lang, 'login')}</button>
           </form>
-          <p className="mt-4 rounded-xl bg-beige border border-line px-4 py-2.5 text-[12px] text-meta">{lang === 'vi' ? 'Mật khẩu demo (ghi trong README):' : 'Demo password (in README):'} <b className="text-primary">chamtoado2026</b></p>
+          <p className="mt-4 rounded-xl bg-beige border border-line px-4 py-2.5 text-[12px] text-meta">{cloud
+            ? (lang === 'vi' ? `Đăng nhập bằng tài khoản Supabase Auth${supaUser ? '' : ''}.` : 'Sign in with your Supabase Auth account.')
+            : <>{lang === 'vi' ? 'Mật khẩu demo (ghi trong README):' : 'Demo password (in README):'} <b className="text-primary">chamtoado2026</b></>}</p>
         </div>
       </main>
     );
   }
 
-  const logout = () => { setAuthed(false); try { sessionStorage.removeItem('chamtoado.admin'); } catch {} };
+  const logout = () => { if (cloud) { supaLogout(); return; } setAuthed(false); try { sessionStorage.removeItem('chamtoado.admin'); } catch {} };
   const saveArticle = () => {
     if (!draft) return;
     if (!draft.title.vi.trim()) { showToast(lang === 'vi' ? 'Nhập tiêu đề tiếng Việt trước' : 'Enter the Vietnamese title first'); return; }
     const clean: Article = { ...draft, slug: draft.slug || slugify(draft.title.vi), updatedAt: new Date().toLocaleDateString('vi-VN') };
     if (!clean.heroImage && clean.gallery[0]) clean.heroImage = clean.gallery[0].src;
     if (!clean.gallery.length && clean.heroImage) clean.gallery = [{ src: clean.heroImage, caption: 'Ảnh bìa' }];
-    upsertArticle(clean); if (clean.featured) setFeatured(clean.id); setDraft(null); showToast(lang === 'vi' ? 'Đã lưu bài viết' : 'Article saved');
+    upsertArticle(clean); if (clean.featured) setFeatured(clean.id);
+    const pendingMatch = getContributions().find((c) => c.article.id === clean.id && c.status === 'pending');
+    if (pendingMatch) setContributionStatus(pendingMatch.id, 'approved');
+    setDraft(null); showToast(lang === 'vi' ? 'Đã lưu bài viết' : 'Article saved');
   };
   const onCoverFile = async (f: File | undefined) => { if (!f || !draft) return; const url = await fileToCompressedDataUrl(f); setDraft({ ...draft, heroImage: url }); };
   const onFanFile = async (f: File | undefined) => { if (!f || !fanDraft) return; const url = await fileToCompressedDataUrl(f); setFanDraft({ ...fanDraft, image: url }); };
@@ -118,8 +149,8 @@ export default function Admin() {
       </div>
 
       <h1 className="mt-8 font-serif text-[30px] font-bold text-primary">{t(lang, 'adminTitle')}</h1>
-      <div className="mt-3 grid grid-cols-3 gap-3 max-w-xl">
-        {[[String(store.articles.length), t(lang, 'totalArticles')], [String(store.photoEssays.length), t(lang, 'essays')], [String(store.articles.filter((a) => a.featured).length), t(lang, 'featuredLbl')]].map(([n, l]) => (
+      <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl">
+        {[[String(store.articles.length), t(lang, 'totalArticles')], [String(store.photoEssays.length), t(lang, 'essays')], [String(store.articles.filter((a) => a.featured).length), t(lang, 'featuredLbl')], [String(pendingCount), lang === 'vi' ? 'Chờ duyệt' : 'Pending review']].map(([n, l]) => (
           <div key={l} className="rounded-2xl border border-line bg-white p-4 text-center shadow-card">
             <p className="font-serif text-[26px] font-bold text-primary tabular">{n}</p>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-meta">{l}</p>
@@ -129,6 +160,7 @@ export default function Admin() {
 
       <div className="mt-6 flex flex-wrap gap-2">
         {tabBtn('articles', lang === 'vi' ? 'Bài viết' : 'Articles')}
+        {tabBtn('queue', `${lang === 'vi' ? 'Chờ duyệt' : 'Review queue'} (${pendingCount})`)}
         {tabBtn('essays', t(lang, 'photoEssaysTitle'))}
         {tabBtn('fan', 'Fanpage Feed')}
         {tabBtn('settings', lang === 'vi' ? 'Trang chủ & Giao diện' : 'Homepage & Interface')}
@@ -309,6 +341,96 @@ export default function Admin() {
               })}
             </div>
             <p className="mt-2 text-[12px] text-meta">{lang === 'vi' ? 'Nhấn Lưu ở trên để áp dụng danh sách Tuần này.' : 'Press Save above to apply the week picks.'}</p>
+          </div>
+        </div>
+      )}
+
+      {tab === 'queue' && (
+        <div className="mt-6 space-y-8">
+          <div>
+            <h2 className="font-serif text-[22px] font-bold text-primary">{lang === 'vi' ? 'Bài đóng góp chờ duyệt' : 'Contributed articles awaiting review'} <span className="text-[13px] font-sans font-bold bg-primary text-white rounded-full px-2 py-0.5 tabular align-middle">{pendingCount}</span></h2>
+            <p className="mt-1 text-[13px] text-meta">{cloud
+              ? (lang === 'vi' ? 'Danh sách dùng chung từ đám mây — duyệt xong bài sẽ đăng lên trang cho mọi người.' : 'Shared cloud queue — approving publishes the article for everyone.')
+              : (lang === 'vi' ? 'Chế độ local: chỉ thấy bài gửi từ chính trình duyệt này. Bật Supabase (xem README) để nhận bài gửi từ mọi máy.' : 'Local mode: only contributions sent from this browser. Enable Supabase (see README) to receive posts from any device.')}</p>
+            {contribs.filter((c) => c.status === 'pending').length === 0 ? (
+              <div className="mt-4 rounded-2xl border border-dashed border-line bg-white py-10 text-center text-[13.5px] text-meta">{lang === 'vi' ? 'Chưa có bài nào đang chờ duyệt. Người dùng gửi bài qua nút “Gửi sự kiện / Liên hệ → Đóng góp bài viết”.' : 'No articles awaiting review yet.'}</div>
+            ) : (
+              <div className="mt-4 space-y-4">
+                {contribs.filter((c) => c.status === 'pending').map((c) => {
+                  const a = c.article;
+                  const expanded = expandedContrib === c.id;
+                  return (
+                    <div key={c.id} className="rounded-2xl border border-line bg-white p-4 shadow-card">
+                      <div className="flex flex-col sm:flex-row gap-4">
+                        <div className="w-full sm:w-[150px] h-[96px] shrink-0 rounded-xl overflow-hidden border border-line bg-beige2">
+                          {a.heroImage ? <SafeImage src={a.heroImage} alt="" className="w-full h-full object-cover" ratioClass="aspect-[16/10]" /> : <div className="h-full flex items-center justify-center text-meta text-[11px] px-2 text-center">{lang === 'vi' ? 'Chưa có ảnh bìa' : 'No cover image'}</div>}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="flex flex-wrap gap-1.5">
+                            <span className="rounded-full bg-primary text-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">{CATEGORY_LABELS[a.category]?.[lang]}</span>
+                            <span className="rounded-full bg-sage/30 text-primaryDark px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">{COST_LABELS[a.costType]?.[lang]}</span>
+                            <span className="rounded-full bg-beige border border-line px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-meta">{TIME_LABELS[a.timeStatus]?.[lang]}</span>
+                          </p>
+                          <h3 className="mt-2 font-serif text-[18px] font-bold leading-snug">{a.title.vi}</h3>
+                          <p className="mt-1 text-[12.5px] text-meta">{a.district} · {a.dates || (a.startDate ? `${a.startDate}${a.endDate && a.endDate !== a.startDate ? ' → ' + a.endDate : ''}` : '')} · {lang === 'vi' ? 'Gửi bởi' : 'By'}: <b className="text-primaryDark">{c.contactName || '—'}</b>{c.contactEmail ? ` · ${c.contactEmail}` : ''} · {new Date(c.createdAt).toLocaleString('vi-VN')}</p>
+                          <p className="mt-2 text-[13.5px] leading-relaxed text-meta line-clamp-2">{a.excerpt.vi}</p>
+                          {expanded && (
+                            <div className="mt-3 space-y-3 rounded-xl bg-beige border border-line p-4 max-h-[320px] overflow-y-auto">
+                              {(a.articleSections || []).map((s, i) => (
+                                <div key={i}>
+                                  <p className="font-serif text-[14px] font-bold text-primaryDark">{s.heading.vi}</p>
+                                  {s.body.map((p, j) => <p key={j} className="mt-1 text-[13px] leading-relaxed text-ink/85">{p.vi}</p>)}
+                                </div>
+                              ))}
+                              {(a.visitorTips || []).length > 0 && <p className="text-[12.5px] text-meta italic">Tips: {a.visitorTips.map((x) => x.vi).join(' · ')}</p>}
+                            </div>
+                          )}
+                          <div className="mt-3.5 flex flex-wrap gap-2">
+                            <button onClick={() => setExpandedContrib(expanded ? null : c.id)} className="rounded-full border border-line bg-beige px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primary">{expanded ? (lang === 'vi' ? 'Ẩn nội dung' : 'Hide') : (lang === 'vi' ? 'Xem nội dung' : 'Preview content')}</button>
+                            <button onClick={() => { setTab('articles'); setDraft(JSON.parse(JSON.stringify(a))); }} className="rounded-full border border-sage/70 bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primary">{t(lang, 'edit')} {lang === 'vi' ? 'trước khi đăng' : 'before publishing'}</button>
+                            <button onClick={() => {
+                              const slugTaken = store.articles.some((x) => x.slug === a.slug && x.id !== a.id);
+                              const toPublish = slugTaken ? { ...a, slug: a.slug + '-' + a.id.slice(-4) } : a;
+                              upsertArticle({ ...toPublish, featured: false });
+                              setContributionStatus(c.id, 'approved');
+                              showToast(lang === 'vi' ? 'Đã duyệt và đăng bài lên trang' : 'Approved and published');
+                            }} className="rounded-full bg-primary text-white px-4 py-2 text-[12.5px] font-semibold hover:bg-primaryDark">{lang === 'vi' ? 'Duyệt & đăng bài' : 'Approve & publish'}</button>
+                            <button onClick={() => { if (window.confirm(lang === 'vi' ? 'Từ chối bài đóng góp này?' : 'Reject this contribution?')) { setContributionStatus(c.id, 'rejected'); showToast(lang === 'vi' ? 'Đã từ chối bài' : 'Rejected'); } }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{lang === 'vi' ? 'Từ chối' : 'Reject'}</button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {contribs.some((c) => c.status !== 'pending') && (
+            <div>
+              <h3 className="font-serif text-[17px] font-bold text-primary">{lang === 'vi' ? 'Đã xử lý' : 'Processed'}</h3>
+              <ul className="mt-3 space-y-2">
+                {contribs.filter((c) => c.status !== 'pending').map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[13px]">
+                    <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase ${c.status === 'approved' ? 'bg-primary text-white' : 'bg-beige border border-line text-meta'}`}>{c.status === 'approved' ? (lang === 'vi' ? 'Đã đăng' : 'Published') : (lang === 'vi' ? 'Đã từ chối' : 'Rejected')}</span>
+                    <span className="font-semibold">{c.article.title.vi}</span>
+                    <span className="text-meta">{c.contactName || ''} · {new Date(c.createdAt).toLocaleDateString('vi-VN')}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div>
+            <h3 className="font-serif text-[17px] font-bold text-primary">{lang === 'vi' ? 'Sự kiện độc giả gửi (tab Dữ liệu)' : 'Reader event submissions'}</h3>
+            {submissions.length === 0 ? <p className="mt-2 text-[13px] text-meta italic">{lang === 'vi' ? 'Chưa có gửi sự kiện nào.' : 'No event submissions yet.'}</p> : (
+              <ul className="mt-3 space-y-2">
+                {submissions.slice(0, 8).map((s, i) => (
+                  <li key={i} className="rounded-xl border border-line bg-white px-4 py-2.5 text-[13px]"><b>{s.name}</b> <span className="text-meta">· {s.time} · {s.location}</span></li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-2 text-[12px] text-meta">{lang === 'vi' ? 'Danh sách đầy đủ nằm ở tab Dữ liệu.' : 'Full list is in the Data tab.'}</p>
           </div>
         </div>
       )}

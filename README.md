@@ -40,6 +40,37 @@ Photo Essays & Fanpage, footer brand blurb — all VI/EN),
 top announcement-bar manager (enable/disable, VI/EN text, target URL),
 JSON Export / Import, Reset to Seed Data, quick stats, and the reader
 event-submission inbox (saved locally by the “Gửi sự kiện” form).
+
+### Public link, admin link & visitor contributions
+
+- **Public site:** https://huyhieuverse-create.github.io/cham-toa-do/
+- **Admin:** https://huyhieuverse-create.github.io/cham-toa-do/admin
+  (demo password `chamtoado2026` in local mode; Supabase Auth email/password in cloud mode)
+- **Visitor contributions:** anyone can open “Gửi sự kiện / Liên hệ” → tab
+  **“Đóng góp bài viết”** and submit an article. Submissions land in the admin
+  **“Chờ duyệt” (Review queue)** tab: the editor can preview, edit in the CMS editor,
+  then **Approve & publish** (or reject). Approved articles appear on the public site.
+
+### Shared cloud mode (Supabase) — makes edits & the review queue work for everyone
+
+Without a backend, each browser keeps its own localStorage copy, so edits made on one
+machine are not visible on another. To switch on shared data (free tier is enough):
+
+1. Create a free project at https://supabase.com (takes ~2 minutes).
+2. In the project: **SQL Editor** → paste/run `supabase/schema.sql`.
+3. **Authentication → Users → Add user**: create the admin email + password.
+4. **Project Settings → API**: copy the **Project URL** and **anon/public key**.
+5. Rebuild with those values and redeploy the `gh-pages` branch:
+   ```bash
+   VITE_BASE=/cham-toa-do/ VITE_SUPABASE_URL=https://<ref>.supabase.co \
+   VITE_SUPABASE_ANON_KEY=<anon-key> npm run build
+   cp dist/index.html dist/404.html   # (PowerShell: Copy-Item dist/index.html dist/404.html)
+   ```
+   The anon key is designed to be public — Row Level Security in `schema.sql` allows
+   public reads and submission inserts, but only a signed-in admin can write articles
+   or change submission status. In cloud mode `/admin` signs in with the Supabase
+   Auth account from step 3, the first sign-in uploads the current content, and
+   visitor submissions arrive in the shared review queue on every device.
 Old localStorage saves are migrated automatically (missing settings sections
 are filled with defaults; your edits are kept).
 

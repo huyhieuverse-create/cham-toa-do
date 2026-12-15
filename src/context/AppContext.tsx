@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Lang, GalleryImage } from '../types';
-import { getBookmarks, setBookmarks, getStore, subscribe } from '../services/contentStore';
+import { getBookmarks, setBookmarks, getStore, subscribe, initCloud } from '../services/contentStore';
+import { cloudEnabled, getSession, signIn as supaSignIn, signOut as supaSignOut } from '../services/supabase';
 import type { StoreData } from '../types';
 
 interface LightboxState { images: GalleryImage[]; index: number; title?: string; }
@@ -13,6 +14,10 @@ interface Ctx {
   savedOpen: boolean; setSavedOpen: (v: boolean) => void;
   eventOpen: boolean; setEventOpen: (v: boolean) => void;
   store: StoreData; storeTick: number;
+  cloud: boolean;
+  supaUser: { id: string; email?: string } | null;
+  supaLogin: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  supaLogout: () => void;
 }
 const C = createContext<Ctx | null>(null);
 export const useApp = () => { const v = useContext(C); if (!v) throw new Error('useApp outside provider'); return v; };
@@ -26,9 +31,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [eventOpen, setEventOpen] = useState(false);
   const [, setStore] = useState<StoreData>(() => getStore());
   const [storeTick, setStoreTick] = useState(0);
+  const [supaUser, setSupaUser] = useState<{ id: string; email?: string } | null>(() => getSession()?.user || null);
   const toastTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => subscribe(() => { setStore(getStore()); setStoreTick((n) => n + 1); }), []);
+  useEffect(() => { initCloud(); }, []);
+  const supaLogin = useCallback(async (email: string, password: string) => {
+    const r = await supaSignIn(email, password);
+    if (r.ok && r.user) { setSupaUser(r.user); initCloud(); }
+    return { ok: r.ok, error: r.error };
+  }, []);
+  const supaLogout = useCallback(() => { supaSignOut(); setSupaUser(null); }, []);
   const setLang = useCallback((l: Lang) => { setLangState(l); try { localStorage.setItem('chamtoado.lang', l); } catch {} document.documentElement.lang = l; }, []);
   const showToast = useCallback((m: string) => { setToast(m); window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(null), 2600); }, []);
   const toggleBookmark = useCallback((id: string) => {
@@ -40,5 +53,5 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const closeLightbox = useCallback(() => setLightbox(null), []);
   const setLbIndex = useCallback((i: number) => setLightbox((s) => s ? { ...s, index: (i + s.images.length) % s.images.length } : s), []);
 
-  return <C.Provider value={{ lang, setLang, bookmarks, toggleBookmark, isBookmarked, clearBookmarks, toast, showToast, lightbox, openLightbox, closeLightbox, setLbIndex, savedOpen, setSavedOpen, eventOpen, setEventOpen, store: getStore(), storeTick }}>{children}</C.Provider>;
+  return <C.Provider value={{ lang, setLang, bookmarks, toggleBookmark, isBookmarked, clearBookmarks, toast, showToast, lightbox, openLightbox, closeLightbox, setLbIndex, savedOpen, setSavedOpen, eventOpen, setEventOpen, store: getStore(), storeTick, cloud: cloudEnabled(), supaUser, supaLogin, supaLogout }}>{children}</C.Provider>;
 }
