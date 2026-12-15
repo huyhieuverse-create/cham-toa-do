@@ -1,0 +1,37 @@
+/** Hanoi coordinates per article slug + district centroids (fallback). */
+export const ARTICLE_COORDS: Record<string, [number, number]> = {
+  'bao-tang-ha-noi': [21.0031, 105.7691],
+  'bao-tang-ho-chi-minh': [21.0356, 105.834],
+  'bao-tang-my-thuat-viet-nam': [21.0287, 105.833],
+  'vcca-tri-en-lam-nghe-thuat': [21.0028, 105.8087],
+  'tour-dem-van-mieu': [21.0285, 105.8353],
+  'bao-tang-lich-su-quoc-gia': [21.0245, 105.8558],
+  'bao-tang-dan-toc-hoc': [21.0423, 105.8022],
+  'nha-tu-hoa-lo': [21.0251, 105.845],
+  'trung-tam-22-hang-buom': [21.0345, 105.852],
+  'manzi-art-space': [21.0328, 105.8206],
+  'complex-01': [21.0025, 105.8265],
+  'workshop-gom-tay-ho': [21.059, 105.83],
+  'bao-tang-phu-nu': [21.0222, 105.848],
+  'workshop-tranh-hang-trong': [21.0309, 105.8486],
+  'trien-lam-heritage-space': [21.0206, 105.7706],
+  'bao-tang-lich-su-quan-su': [21.033, 105.839],
+  'hoi-nghi-am-nhac-pho-co': [21.0285, 105.8525],
+  'khong-gian-checkpoint': [21.0335, 105.855],
+};
+
+export const DISTRICT_CENTROIDS: Record<string, [number, number]> = {
+  'Ba Đình': [21.035, 105.835],
+  'Hoàn Kiếm': [21.0285, 105.8525],
+  'Đống Đa': [21.015, 105.83],
+  'Cầu Giấy': [21.04, 105.8],
+  'Tây Hồ': [21.058, 105.82],
+  'Nam Từ Liêm': [21.015, 105.775],
+  'Hai Bà Trưng': [21.012, 105.848],
+  'Thanh Xuân': [21.0, 105.805],
+};
+
+export function coordsFor(a: { slug: string; district: string; lat?: number | null; lng?: number | null }): [number, number] {
+  if (typeof a.lat === 'number' && typeof a.lng === 'number') return [a.lat, a.lng];
+  return ARTICLE_COORDS[a.slug] || DISTRICT_CENTROIDS[a.district] || [21.0285, 105.8542];
+}

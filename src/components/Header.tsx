@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Bookmark, Facebook, Menu, X, Send, CalendarDays } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -16,15 +16,18 @@ export function AnnouncementBar() {
   if (!text) return null;
   const inner = (
     <span className="inline-flex items-center gap-2 text-center">
-      <CalendarDays size={13} className="shrink-0 text-accentLight" />
+      <CalendarDays size={13} className="shrink-0 text-white/90" />
       <span>{text}</span>
-      <span className="hidden sm:inline underline underline-offset-2 decoration-accentLight">→</span>
+      <span className="hidden sm:inline underline underline-offset-2 decoration-white/70">→</span>
     </span>
   );
+  const isHash = a.url?.startsWith('#');
   return (
-    <div className="relative bg-primary text-beige text-[12.5px] sm:text-[13px]">
+    <div className="relative bg-primaryAccessible text-white text-[12.5px] sm:text-[13px]">
       <div className="mx-auto max-w-7xl px-10 py-2 flex items-center justify-center">
-        {a.url && a.url !== '#' ? <a href={a.url} target={a.url.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className="hover:text-accentLight transition-colors">{inner}</a> : <span>{inner}</span>}
+        {a.url && a.url !== '#' ? (isHash
+          ? <Link to={`/${a.url}`} className="hover:text-sage transition-colors">{inner}</Link>
+          : <a href={a.url} target={a.url.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className="hover:text-sage transition-colors">{inner}</a>) : <span>{inner}</span>}
       </div>
       <button onClick={() => setDismissed(true)} aria-label="Đóng thông báo" className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-beige/70 hover:text-white"><X size={15} /></button>
     </div>
@@ -36,6 +39,13 @@ export default function Header({ onNavigate }: { onNavigate?: (s: NavSignal) => 
   const [mobile, setMobile] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!mobile) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobile(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobile]);
 
   const go = (s: NavSignal) => {
     setMobile(false);
@@ -49,7 +59,7 @@ export default function Header({ onNavigate }: { onNavigate?: (s: NavSignal) => 
   return (
     <header className="sticky top-0 z-40 bg-beige/95 backdrop-blur border-b border-line">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="flex h-[72px] items-center justify-between gap-3">
+        <div className="flex h-[72px] flex-nowrap items-center justify-between gap-2 xl:gap-3">
           <Link to="/" aria-label="CHẤM TOẠ ĐỘ — Trang chủ" className="shrink-0"><Wordmark lang={lang} /></Link>
 
           <nav className="hidden xl:flex items-center gap-6">
@@ -60,24 +70,24 @@ export default function Header({ onNavigate }: { onNavigate?: (s: NavSignal) => 
             <button onClick={() => go({ kind: 'category', category: 'khac' })} className={linkCls}>{t(lang, 'navOther')}</button>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2.5">
             {/* VI / EN */}
             <div className="flex items-center border border-line bg-white rounded-full p-0.5 text-[12px] font-bold" role="group" aria-label="Ngôn ngữ / Language">
               <button onClick={() => setLang('vi')} aria-pressed={lang === 'vi'} className={`px-2.5 py-1 rounded-full transition-colors ${lang === 'vi' ? 'bg-primary text-white' : 'text-meta hover:text-primary'}`}>VI</button>
               <button onClick={() => setLang('en')} aria-pressed={lang === 'en'} className={`px-2.5 py-1 rounded-full transition-colors ${lang === 'en' ? 'bg-primary text-white' : 'text-meta hover:text-primary'}`}>EN</button>
             </div>
 
-            <a href={FB_URL} target="_blank" rel="noreferrer" className="hidden md:inline-flex items-center gap-2 text-[12.5px] font-semibold text-primary hover:text-accent transition-colors">
-              <Facebook size={17} /> <span className="hidden xl:inline">{t(lang, 'followFb')}</span>
+            <a href={FB_URL} target="_blank" rel="noreferrer" className="hidden md:inline-flex shrink-0 whitespace-nowrap items-center gap-2 text-[12.5px] font-semibold text-primaryDark hover:text-primary transition-colors">
+              <Facebook size={17} /> <span className="hidden 2xl:inline whitespace-nowrap">{t(lang, 'followFb')}</span>
             </a>
 
-            <button onClick={() => setSavedOpen(true)} className="relative inline-flex items-center gap-1.5 border border-line bg-white rounded-full px-3 py-2 text-[12.5px] font-semibold text-primary hover:border-accent transition-colors" aria-label={t(lang, 'saved')}>
+            <button onClick={() => setSavedOpen(true)} className="relative inline-flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap border border-line bg-white rounded-full px-3 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primary transition-colors" aria-label={t(lang, 'saved')}>
               <Bookmark size={16} className={bookmarks.length ? 'fill-primary' : ''} />
               <span className="hidden sm:inline">{t(lang, 'saved')}</span>
               {bookmarks.length > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-primary text-white text-[11px] font-bold flex items-center justify-center tabular">{bookmarks.length}</span>}
             </button>
 
-            <button onClick={() => setEventOpen(true)} className="hidden sm:inline-flex items-center gap-2 bg-primary text-white rounded-full px-4 py-2.5 text-[12.5px] font-semibold hover:bg-accent transition-colors">
+            <button onClick={() => setEventOpen(true)} className="hidden sm:inline-flex shrink-0 flex-nowrap whitespace-nowrap items-center gap-2 bg-primaryAccessible text-white rounded-full px-4 py-2.5 text-[12.5px] font-semibold hover:bg-primaryDark transition-colors">
               <Send size={15} /> {t(lang, 'submitEvent')}
             </button>
 

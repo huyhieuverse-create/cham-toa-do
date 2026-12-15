@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -26,11 +27,11 @@ export default function Lightbox() {
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [open, closeLightbox, next, prev]);
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && images[idx] && (
         <motion.div key="lb" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
-          className="fixed inset-0 z-[90] bg-[#0D5107]/97 flex flex-col"
+          className="fixed inset-0 z-[100] bg-primaryDark/95 backdrop-blur-sm flex flex-col"
           onTouchStart={(e) => { touchX.current = e.touches[0].clientX; }}
           onTouchEnd={(e) => {
             if (touchX.current === null) return;
@@ -74,6 +75,7 @@ export default function Lightbox() {
           </div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

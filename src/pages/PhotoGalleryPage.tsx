@@ -54,12 +54,12 @@ export default function PhotoGalleryPage() {
   return (
     <main className="mx-auto max-w-7xl px-4 sm:px-6 py-10 pb-20">
       <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.28em] text-accent"><Camera size={14} /> Photo Essay</p>
-      <h1 className="mt-3 font-serif text-[32px] sm:text-[42px] font-bold text-primary">{t(lang, 'photoEssaysTitle')}</h1>
+      <h1 className="mt-3 font-brand text-[36px] sm:text-[44px] leading-[1.05] font-normal text-primaryDark">{t(lang, 'photoEssaysTitle')}</h1>
       <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-meta">{t(lang, 'photoEssaysSub')}</p>
 
       <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {store.photoEssays.map((e, i) => (
-          <motion.article key={e.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: (i % 3) * 0.08, duration: 0.5 }}
+          <motion.article key={e.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: (i % 3) * 0.08, duration: 0.5 }}
             className="group bg-white border border-line rounded-3xl overflow-hidden shadow-card hover:shadow-lift transition-shadow">
             <button onClick={() => setSelectedSlug(e.slug)} className="block w-full text-left" aria-label={loc(lang, e.title)}>
               <div className="img-zoom relative">

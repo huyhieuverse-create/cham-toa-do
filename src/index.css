@@ -5,7 +5,7 @@
 @tailwind utilities;
 
 :root {
-  --primary: #328E1F;
+  --primary: #1F6B12;
   --beige: #F5F8EC;
   --line: #92CF83;
 }
@@ -14,8 +14,8 @@ html { scroll-behavior: smooth; color-scheme: light; }
 
 /* Brand-only ring/focus colours — overrides Tailwind preflight blue-500 ring default */
 *, ::before, ::after { --tw-ring-color: rgb(146 207 131 / 0.45); }
-:focus-visible { outline: 2px solid #328E1F; outline-offset: 2px; }
-input, select, textarea, button { accent-color: #328E1F; }
+:focus-visible { outline: 2px solid #1F6B12; outline-offset: 2px; }
+input, select, textarea, button { accent-color: #1F6B12; }
 body {
   background: #F5F8EC;
   color: #1F291F;
@@ -23,13 +23,13 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-::selection { background: #328E1F; color: #F5F8EC; }
+::selection { background: #1F6B12; color: #F5F8EC; }
 
 /* thin elegant scrollbar */
 ::-webkit-scrollbar { width: 10px; height: 8px; }
 ::-webkit-scrollbar-track { background: #F5F8EC; }
 ::-webkit-scrollbar-thumb { background: #92CF83; border-radius: 99px; border: 2px solid #F5F8EC; }
-::-webkit-scrollbar-thumb:hover { background: #328E1F; }
+::-webkit-scrollbar-thumb:hover { background: #1F6B12; }
 
 .tabular { font-variant-numeric: tabular-nums; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -52,7 +52,7 @@ body {
 
 /* article body typography */
 .article-body p { line-height: 1.85; color: #1F291F; margin-bottom: 1.1rem; font-size: 1.029rem; }
-.article-body strong { color: #328E1F; font-weight: 600; }
+.article-body strong { color: #1F6B12; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

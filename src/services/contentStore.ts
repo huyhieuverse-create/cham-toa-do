@@ -1,6 +1,7 @@
 import type { StoreData, Article, PhotoEssay, FanPost, SiteSettings } from '../types';
 import { seedStore, defaultSettings } from '../data/seed';
 import { cloudEnabled, fetchStoreRow, pushStoreRow, insertSubmission, fetchSubmissions, updateSubmissionStatus, getAccessToken } from './supabase';
+import { ARTICLE_COORDS } from '../data/geo';
 
 /**
  * contentStore — single persistence boundary.
@@ -58,6 +59,8 @@ export function migrateArticle(raw: any): Article {
     costType: LEGACY_COST[raw.cost] || raw.costType || 'mien-phi',
     priceNote: raw.priceNote || raw.ticket || { vi: '', en: '' },
     district: raw.district || '', address: raw.address || '',
+    lat: raw.lat ?? ARTICLE_COORDS[raw.slug]?.[0] ?? null,
+    lng: raw.lng ?? ARTICLE_COORDS[raw.slug]?.[1] ?? null,
     openingHours: raw.openingHours || raw.hours || { vi: '', en: '' },
     dates: raw.dates || '', schedule: raw.schedule || { vi: '', en: '' },
     heroImage: raw.heroImage || raw.cover || '',
@@ -199,7 +202,7 @@ export function getBookmarks(): string[] {
 export function setBookmarks(ids: string[]) { try { localStorage.setItem(BOOKMARK_KEY, JSON.stringify(ids)); } catch {} }
 
 /* ------- event submissions (local demo inbox) ------- */
-export interface Submission { name: string; time: string; location: string; source: string; at: string; }
+export interface Submission { name: string; time: string; location: string; source: string; at: string; category?: string; cost?: string; }
 export function getSubmissions(): Submission[] {
   try { const v = JSON.parse(localStorage.getItem(SUBMISSIONS_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
 }

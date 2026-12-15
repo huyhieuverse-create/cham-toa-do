@@ -30,6 +30,9 @@ export interface Article {
   priceNote: LocalizedText;
   district: string;
   address: string;
+  /** Hanoi coordinates for the map view (null = fall back to district centroid) */
+  lat?: number | null;
+  lng?: number | null;
   openingHours: LocalizedText;
   /** free-form display dates, e.g. “20/12/2026 – 15/02/2027” */
   dates: string;

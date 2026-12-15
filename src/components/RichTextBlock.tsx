@@ -159,7 +159,7 @@ export default function RichTextBlock({ value, onChange, placeholder, rows = 14 
             ? 'Viết liền một mạch ở đây…\n\nBôi chọn chữ rồi bấm Đậm/Nghiêng. Gõ “## ” ở đầu dòng để thành tiêu đề mục. Bấm “Chèn ảnh” để thêm ảnh giữa bài.'
             : 'Write everything in one flowing block…\n\nSelect text then Bold/Italic. Type “## ” at line start for a section heading. Use “Insert photo” to add images inline.')}
           onChange={(e) => onChange(e.target.value)}
-          className="mt-3 w-full rounded-xl border border-line bg-white px-4 py-3.5 text-[15px] leading-[1.85] outline-none focus:border-primary focus:ring-2 focus:ring-sage/40 transition resize-y min-h-[300px] placeholder:text-meta/60" />
+          className="mt-3 w-full rounded-xl border border-line bg-white px-4 py-3.5 text-[15px] leading-[1.85] outline-none focus:border-primary focus:ring-2 focus:ring-sage/40 transition resize-y min-h-[300px] placeholder:text-[#5A6B5A]" />
       )}
       <div className="mt-2 flex items-center justify-between text-[11.5px] text-meta">
         <span>{wordCount} {lang === 'vi' ? 'từ' : 'words'} · {lang === 'vi' ? 'Dòng trống = đoạn mới · ## = tiêu đề mục · ![chú thích](ảnh) = ảnh giữa bài' : 'Blank line = new paragraph · ## = heading · ![caption](photo) = inline photo'}</span>

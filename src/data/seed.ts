@@ -1,6 +1,11 @@
 import type { Article, PhotoEssay, FanPost, StoreData, LocalizedText } from '../types';
+import { ARTICLE_COORDS } from './geo';
 
-/** Reliable Unsplash photo pool (museum / architecture / art / Vietnam / craft). SafeImage component provides graceful fallback if any URL fails. */
+/** Reliable Unsplash photo pool (museum / architecture / art / Vietnam / craft). SafeImage component provides graceful fallback if any URL fails.
+ *  TODO (asset replacement): stock photos still generic for slugs — bao-tang-ha-noi (not the actual inverted pyramid),
+ *  tour-dem-van-mieu (lanterns, not Văn Miếu at night), complex-01 (abstract neon), bao-tang-ho-chi-minh + nha-tu-hoa-lo
+ *  (generic white architecture), and all fanPosts tiles (pool images). Replace IMG ids / per-article heroImage when real
+ *  event photography is available; SafeImage falls back to the branded gradient meanwhile. */
 const U = (id: string, w = 1400) => `https://images.unsplash.com/${id}?q=80&w=${w}&auto=format&fit=crop`;
 export const IMG = {
   pyramid: U('photo-1486406146926-c627a92ad1ab'),
@@ -84,7 +89,8 @@ function art(p: SeedInput): Article {
     timeStatus, costType: 'mien-phi',
     startDate: timeStatus === 'mo-quanh-nam' ? null : '2026-12-01',
     endDate: timeStatus === 'mo-quanh-nam' ? null : '2026-12-31',
-    address: '', openingHours: L('08:00 – 17:00 (đóng cửa Thứ Hai)', '8:00 AM – 5:00 PM (closed Mondays)'),
+    address: '', lat: rest.lat ?? ARTICLE_COORDS[rest.slug]?.[0] ?? null, lng: rest.lng ?? ARTICLE_COORDS[rest.slug]?.[1] ?? null,
+    openingHours: L('08:00 – 17:00 (đóng cửa Thứ Hai)', '8:00 AM – 5:00 PM (closed Mondays)'),
     priceNote: L('Miễn phí tham quan', 'Free admission'),
     schedule: L('Mở cửa hằng ngày theo giờ hành chính của điểm đến.', 'Open daily during venue hours.'),
     dates: '2026', heroImage: cover, gallery: gal,
@@ -401,8 +407,8 @@ export function seedArticles(): Article[] {
   Object.assign(bySlug('hoi-nghi-am-nhac-pho-co'), { category: 'su-kien-van-hoa', timeStatus: 'sap-dien-ra', startDate: '2026-12-19', endDate: '2026-12-20', costType: 'mien-phi' });
   Object.assign(bySlug('vcca-tri-en-lam-nghe-thuat'), { startDate: '2026-11-15', endDate: '2027-02-28' });
   Object.assign(bySlug('trien-lam-heritage-space'), { startDate: '2026-12-20', endDate: '2027-02-15' });
-  Object.assign(bySlug('workshop-gom-tay-ho'), { startDate: '2026-12-19', endDate: '2026-12-20' });
-  Object.assign(bySlug('workshop-tranh-hang-trong'), { startDate: '2026-12-19', endDate: '2026-12-20' });
+  Object.assign(bySlug('workshop-gom-tay-ho'), { timeStatus: 'sap-dien-ra', startDate: '2026-12-19', endDate: '2026-12-20' });
+  Object.assign(bySlug('workshop-tranh-hang-trong'), { timeStatus: 'sap-dien-ra', startDate: '2026-12-19', endDate: '2026-12-20' });
   Object.assign(bySlug('manzi-art-space'), { startDate: '2026-11-01', endDate: '2027-01-31' });
   Object.assign(bySlug('trung-tam-22-hang-buom'), { startDate: '2026-10-01', endDate: '2027-03-31' });
   Object.assign(bySlug('complex-01'), { startDate: '2026-12-01', endDate: '2027-01-31' });
@@ -463,7 +469,7 @@ export function defaultSettings() {
     photoEssaysSub: L('Những visual story về kiến trúc bảo tàng, không gian triển lãm và góc Hà Nội đẹp nhất — nhấp để xem trọn bộ ảnh.', 'Visual stories of museum architecture, exhibition spaces and Hanoi’s most beautiful corners — click to open the full gallery.'),
     fanTitle: L('Cập nhật nhanh từ Chấm Toạ Độ', 'Quick updates from Cham Toa Do'),
     fanSub: L('Khoảnh khắc văn hoá Hà Nội trên fanpage — qua ống kính cộng đồng yêu Thủ đô.', 'Hanoi cultural moments on our fanpage — through the lens of a community that loves the capital.'),
-    footerAbout: L('Cẩm nang số du lịch văn hoá Hà Nội — đồng hành cùng bạn khám phá bảo tàng, triển lãm, workshop và các sự kiện văn hoá đặc sắc. Chạm một tọa độ, mở một câu chuyện.', 'A digital cultural tourism handbook for Hanoi — guiding you through museums, exhibitions, workshops, and vibrant cultural events. Pin a coordinate, unlock a story.'),
+    footerAbout: L('Cẩm nang số du lịch văn hoá Hà Nội — đồng hành cùng bạn khám phá bảo tàng, triển lãm, workshop và các sự kiện văn hoá đặc sắc. Chạm một toạ độ, mở một câu chuyện.', 'A digital cultural tourism handbook for Hanoi — guiding you through museums, exhibitions, workshops, and vibrant cultural events. Pin a coordinate, unlock a story.'),
   };
 }
 

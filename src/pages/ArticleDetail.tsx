@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Bookmark, Camera, Clock, ExternalLink, Facebook, Link2, MapPin, Share2, Tag, Ticket, CalendarDays, Compass } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { loc, t, FB_URL } from '../i18n';
+import { loc, t, FB_URL, displayDates } from '../i18n';
 import { SafeImage } from '../components/Logo';
 import { Badges, BookmarkBtn, ArticleCard } from '../components/Hero';
 import type { Article, LocalizedText } from '../types';
@@ -55,11 +55,11 @@ function InfoBox({ a }: { a: Article }) {
   );
   return (
     <div className="rounded-3xl border border-line bg-white shadow-card p-5 sm:p-6">
-      <h2 className="font-serif text-[19px] font-bold text-primary pb-4 border-b-2 border-primary">{t(lang, 'infoBox')}</h2>
+      <h2 className="font-sans text-[18px] font-bold text-primaryDark pb-4 border-b-2 border-primary">{t(lang, 'infoBox')}</h2>
       {row(MapPin, t(lang, 'address'), a.address)}
       {row(Clock, t(lang, 'openingHours'), loc(lang, a.openingHours))}
       {row(Ticket, t(lang, 'ticketPrice'), loc(lang, a.priceNote))}
-      {row(CalendarDays, t(lang, 'schedule'), <>{loc(lang, a.schedule)}<span className="mt-1 block text-meta">{a.dates}</span></>)}
+      {row(CalendarDays, t(lang, 'schedule'), <>{loc(lang, a.schedule)}<span className="mt-1 block text-meta">{displayDates(a.dates, lang)}</span></>)}
       <div className="pt-4 space-y-2.5">
         <a href={a.mapsUrl} target="_blank" rel="noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary text-white py-3 text-[13.5px] font-semibold hover:bg-accent transition-colors">
           <Compass size={16} /> {t(lang, 'viewMaps')} <ExternalLink size={13} />
@@ -68,7 +68,12 @@ function InfoBox({ a }: { a: Article }) {
           className={`inline-flex w-full items-center justify-center gap-2 rounded-full border py-3 text-[13.5px] font-semibold transition-colors ${saved ? 'border-primary bg-primary/5 text-primary' : 'border-primary/30 bg-white text-primary hover:border-accent hover:text-accent'}`}>
           <Bookmark size={16} className={saved ? 'fill-primary' : ''} /> {saved ? t(lang, 'savedPlace') : t(lang, 'savePlace')}
         </button>
-        {a.sourceUrl && (
+        {a.costType === 'co-ban-ve' && (
+          <a href={a.sourceUrl || a.mapsUrl} target="_blank" rel="noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primaryDark text-white py-3 text-[13.5px] font-semibold hover:bg-primaryAccessible transition-colors">
+            <Ticket size={16} /> {lang === 'vi' ? 'Đặt vé / Đăng ký' : 'Book tickets / Register'} <ExternalLink size={13} />
+          </a>
+        )}
+        {a.sourceUrl && a.costType !== 'co-ban-ve' && (
           <a href={a.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-line bg-beige py-3 text-[13px] font-semibold text-meta hover:text-primary transition-colors">
             {lang === 'vi' ? 'Vé / Nguồn chính thức' : 'Tickets / Official source'} <ExternalLink size={13} />
           </a>
@@ -98,7 +103,7 @@ export default function ArticleDetail() {
   const renderSection = (s: (typeof sections)[number], i: number) => (
     <section key={i} className="mb-10">
       <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-primary">{notes[i] || ''}</p>
-      <h2 className="mt-2 font-serif text-[24px] sm:text-[28px] font-bold text-primaryDark flex items-baseline gap-3"><span className="text-primary tabular text-[18px]">{String(i + 1).padStart(2, '0')}</span>{loc(lang, s.heading)}</h2>
+      <h2 className="mt-2 font-brand text-[26px] sm:text-[30px] leading-tight font-normal text-primaryDark flex items-baseline gap-3"><span className="text-primary tabular text-[18px]">{String(i + 1).padStart(2, '0')}</span>{loc(lang, s.heading)}</h2>
       <div className="mt-4"><BodyParas paras={s.body} /></div>
       {s.caption && <p className="mt-1 text-[12px] italic text-meta flex items-center gap-1.5"><Camera size={12} className="text-primary shrink-0" />{s.caption}</p>}
     </section>
@@ -134,7 +139,7 @@ export default function ArticleDetail() {
           <h1 className="font-brand text-[34px] leading-[1.12] sm:text-[46px] font-normal text-primaryDark">{loc(lang, a.title)}</h1>
           <p className="mt-3 text-[16px] leading-relaxed text-meta">{loc(lang, a.excerpt)}</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-meta border-y border-line py-3.5">
-            <span><b className="text-primary">{t(lang, 'author')}:</b> Chấm Toạ Độ</span>
+            <span><b className="text-primaryDark">{lang === 'vi' ? 'Biên tập:' : 'Edited by:'}</b> {lang === 'vi' ? 'Chấm Toạ Độ' : 'Cham Toa Do'}</span>
             <span className="tabular">{t(lang, 'updated')}: {a.updatedAt}</span>
             <span className="inline-flex items-center gap-1.5"><MapPin size={13} className="text-accent" />{a.district}</span>
             <span className="tabular">{a.views.toLocaleString('vi-VN')} {lang === 'vi' ? 'lượt xem' : 'views'}</span>

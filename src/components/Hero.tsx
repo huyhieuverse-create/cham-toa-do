@@ -1,27 +1,37 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, Clock, MapPin, Sparkles, Ticket } from 'lucide-react';
 import type { Article } from '../types';
 import { useApp } from '../context/AppContext';
-import { loc, t, CATEGORY_LABELS, TIME_LABELS, COST_LABELS, stext } from '../i18n';
+import { loc, t, CATEGORY_LABELS, TIME_LABELS, COST_LABELS, stext, displayDates } from '../i18n';
 import { SafeImage } from './Logo';
 
 export function Badges({ a, small = false }: { a: Article; small?: boolean }) {
   const { lang } = useApp();
+  const navigate = useNavigate();
   const cat = CATEGORY_LABELS[a.category]?.[lang] || a.category;
   const st = TIME_LABELS[a.timeStatus]?.[lang] || a.timeStatus;
+  const costLabel = COST_LABELS[a.costType]?.[lang] || a.costType;
   const sz = small ? 'text-[10px] px-2 py-0.5' : 'text-[11px] px-2.5 py-1';
   const catCls: Record<string, string> = {
     'bao-tang': 'bg-sage text-primaryDark',
     'trien-lam-workshop': 'bg-primaryDark text-white',
-    'su-kien-van-hoa': 'bg-primary text-white',
+    'su-kien-van-hoa': 'bg-primaryAccessible text-white',
     'khac': 'bg-white text-primaryDark border border-sage/70',
   };
+  const goFilter = (qs: string) => (e: React.MouseEvent) => {
+    e.preventDefault(); e.stopPropagation();
+    navigate(`/?${qs}`);
+  };
+  const filterTitle = (label: string) => (lang === 'vi' ? `Lọc theo ${label}` : `Filter by ${label}`);
   return (
     <div className="flex flex-wrap gap-1.5">
-      <span className={`${sz} rounded-full font-semibold uppercase tracking-wide ${catCls[a.category] || 'bg-primary text-white'}`}>{cat}</span>
-      <span className={`${sz} rounded-full bg-white/95 text-primary border border-line font-semibold`}>{st}</span>
-      {a.costType === 'mien-phi' && <span className={`${sz} rounded-full bg-sage/25 text-primaryDark border border-sage/60 font-semibold`}>{COST_LABELS['mien-phi'][lang]}</span>}
+      <button type="button" onClick={goFilter(`category=${a.category}`)} title={filterTitle(cat)} aria-label={filterTitle(cat)}
+        className={`${sz} rounded-md font-bold uppercase tracking-wide cursor-pointer hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-sage ${catCls[a.category] || 'bg-primaryAccessible text-white'}`}>{cat}</button>
+      <button type="button" onClick={goFilter(`time=${a.timeStatus}`)} title={filterTitle(st)} aria-label={filterTitle(st)}
+        className={`${sz} rounded-md bg-white/95 text-primaryDark border border-line font-semibold cursor-pointer hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-sage`}>{st}</button>
+      <button type="button" onClick={goFilter(`cost=${a.costType}`)} title={filterTitle(costLabel)} aria-label={filterTitle(costLabel)}
+        className={`${sz} rounded-md font-semibold cursor-pointer shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-sage ${a.costType === 'mien-phi' ? 'bg-[#E8F5E3]/95 text-primaryDark border border-sage' : 'bg-white/95 text-primaryDark border border-line hover:border-primary'}`}>{costLabel}</button>
     </div>
   );
 }
@@ -34,7 +44,7 @@ export function BookmarkBtn({ id, className = '' }: { id: string; className?: st
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleBookmark(id); showToast(saved ? (lang === 'vi' ? 'Đã bỏ lưu địa điểm' : 'Removed from saved') : (lang === 'vi' ? 'Đã lưu địa điểm — xem ở mục Đã lưu trên đầu trang' : 'Saved — find it in Saved (top bar)')); }}
       aria-label={saved ? (lang === 'vi' ? 'Bỏ lưu' : 'Unsave') : (lang === 'vi' ? 'Lưu địa điểm' : 'Save place')} aria-pressed={saved}
       className={`inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/95 border border-line text-primary shadow-card hover:border-accent hover:scale-105 transition ${className}`}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill={saved ? '#328E1F' : 'none'} stroke="#328E1F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill={saved ? '#1F6B12' : 'none'} stroke="#1F6B12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
     </button>
   );
 }
@@ -62,7 +72,7 @@ export function ArticleCard({ a, density = 'medium', index = 0 }: { a: Article; 
               <div className="flex gap-2"><MapPin size={15} className="text-accent mt-0.5 shrink-0" /><span><b>{t(lang, 'address')}:</b> {a.address}</span></div>
               <div className="flex gap-2"><Clock size={15} className="text-accent mt-0.5 shrink-0" /><span><b>{t(lang, 'openingHours')}:</b> {loc(lang, a.openingHours)}</span></div>
               <div className="flex gap-2"><Ticket size={15} className="text-accent mt-0.5 shrink-0" /><span><b>{t(lang, 'ticketPrice')}:</b> {loc(lang, a.priceNote)}</span></div>
-              <div className="flex gap-2"><Sparkles size={15} className="text-accent mt-0.5 shrink-0" /><span>{a.dates}</span></div>
+              <div className="flex gap-2"><Sparkles size={15} className="text-accent mt-0.5 shrink-0" /><span>{displayDates(a.dates, lang)}</span></div>
             </dl>
             <span className="mt-5 inline-flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-primary">{lang === 'vi' ? 'Xem chi tiết' : 'View details'} <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" /></span>
           </div>
@@ -88,7 +98,7 @@ export function ArticleCard({ a, density = 'medium', index = 0 }: { a: Article; 
           </div>
           {!dense && <p className="mt-2 text-[13.5px] leading-relaxed text-meta line-clamp-2">{loc(lang, a.excerpt)}</p>}
           <div className={`mt-auto ${dense ? 'pt-2.5' : 'pt-3.5'} flex flex-col gap-1 text-[12px] text-meta`}>
-            <span className="inline-flex items-center gap-1.5"><MapPin size={13} className="text-accent" />{a.district} · {a.dates}</span>
+            <span className="inline-flex items-center gap-1.5"><MapPin size={13} className="text-accent" />{a.district} · {displayDates(a.dates, lang)}</span>
             {!dense && <span className="inline-flex items-center gap-1.5"><Clock size={13} className="text-accent" />{loc(lang, a.openingHours)}</span>}
           </div>
         </div>
@@ -125,7 +135,7 @@ export function Hero({ featured, highlights, onExplore }: { featured: Article | 
                 <div className="absolute left-4 top-4"><Badges a={featured} /></div>
                 <div className="absolute right-4 top-4 hidden sm:block"><BookmarkBtn id={featured.id} /></div>
               </div>
-              <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.25em] text-accent">{lang === 'vi' ? 'Bài nổi bật' : 'Featured story'} · {featured.district} · {featured.dates}</p>
+              <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.25em] text-accent">{lang === 'vi' ? 'Bài nổi bật' : 'Featured story'} · {featured.district} · {displayDates(featured.dates, lang)}</p>
               <h2 className="mt-2 font-serif text-[26px] sm:text-[36px] leading-tight font-bold text-ink max-w-3xl"><span className="link-underline">{loc(lang, featured.title)}</span></h2>
               <p className="mt-2.5 text-[15px] leading-relaxed text-meta max-w-2xl line-clamp-2">{loc(lang, featured.excerpt)}</p>
             </Link>
@@ -149,7 +159,7 @@ export function Hero({ featured, highlights, onExplore }: { featured: Article | 
                     <div className="min-w-0">
                       <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-accent">{CATEGORY_LABELS[a.category]?.[lang]} · {a.district}</p>
                       <h3 className="mt-1 font-serif text-[15.5px] leading-snug font-bold text-ink line-clamp-2"><span className="link-underline">{loc(lang, a.title)}</span></h3>
-                      <p className="mt-1 text-[11.5px] text-meta">{a.dates}</p>
+                      <p className="mt-1 text-[11.5px] text-meta">{displayDates(a.dates, lang)}</p>
                     </div>
                   </Link>
                 </li>

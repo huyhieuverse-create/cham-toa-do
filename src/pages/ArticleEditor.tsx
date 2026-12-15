@@ -210,7 +210,7 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
                 <select className={inp} value={draft.costType} onChange={(e) => set({ costType: e.target.value as CostTypeKey })}>{COSTS.map((c) => <option key={c} value={c}>{COST_LABELS[c][lang]}</option>)}</select></label>
               <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-beige px-4 py-3">
                 <span className="text-[13px] font-semibold text-ink">{t(lang, 'featuredLbl')}</span>
-                <input type="checkbox" checked={!!draft.featured} onChange={(e) => set({ featured: e.target.checked })} className="h-5 w-5 accent-[#328E1F]" />
+                <input type="checkbox" checked={!!draft.featured} onChange={(e) => set({ featured: e.target.checked })} className="h-5 w-5 accent-[#1F6B12]" />
               </label>
               <p className="text-[11.5px] text-meta -mt-1">{lang === 'vi' ? 'Bài nổi bật sẽ hiện ở khối Hero lớn trang chủ (chỉ 1 bài).' : 'The featured article becomes the big homepage hero (only one).'}</p>
             </div>

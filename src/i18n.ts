@@ -6,7 +6,7 @@ export const dict = {
   vi: {
     tagline: 'Bản đồ bảo tàng & trải nghiệm văn hoá Hà Nội',
     heroHeadline: 'Chấm Toạ Độ — Cẩm nang số du lịch văn hoá Hà Nội',
-    heroSubtitle: 'Tổng hợp bảo tàng, triển lãm, workshop và các sự kiện văn hoá đặc sắc tại Thủ đô. Chạm một tọa độ, mở một câu chuyện.',
+    heroSubtitle: 'Tổng hợp bảo tàng, triển lãm, workshop và các sự kiện văn hoá đặc sắc tại Thủ đô. Chạm một toạ độ, mở một câu chuyện.',
     ctaExplore: 'Khám phá sự kiện',
     ctaDirectory: 'Danh bạ Bảo tàng',
     weekTitle: 'Đáng đi tuần này',
@@ -26,7 +26,7 @@ export const dict = {
     experienceTitle: 'Trải nghiệm thực tế & góc chụp đẹp',
     tipsTitle: 'Kinh nghiệm tham quan',
     related: 'Bài viết liên quan', tags: 'Thẻ',
-    infoBox: 'Tọa độ & Thông tin tham quan', address: 'Địa chỉ', openingHours: 'Giờ mở cửa', ticketPrice: 'Giá vé', schedule: 'Lịch trình',
+    infoBox: 'Toạ độ & Thông tin tham quan', address: 'Địa chỉ', openingHours: 'Giờ mở cửa', ticketPrice: 'Giá vé', schedule: 'Lịch trình',
     photoEssaysTitle: 'Bộ ảnh & Góc nhìn', photoEssaysSub: 'Những visual story về kiến trúc bảo tàng, không gian triển lãm và góc Hà Nội đẹp nhất — nhấp để xem trọn bộ ảnh.',
     viewAllPhotos: 'Xem tất cả bộ ảnh', openLightbox: 'Mở xem ảnh lớn',
     fanTitle: 'Cập nhật nhanh từ Chấm Toạ Độ', fanSub: 'Khoảnh khắc văn hoá Hà Nội trên fanpage — qua ống kính cộng đồng yêu Thủ đô.',
@@ -36,9 +36,9 @@ export const dict = {
     send: 'Gửi đi', sentOk: 'Cảm ơn bạn! Sự kiện đã được ghi nhận tại máy này. Biên tập Chấm Toạ Độ sẽ xem xét & đăng tải sớm.',
     msgFb: 'Nhắn tin nhanh qua Facebook', close: 'Đóng',
     navHome: 'Trang chủ', navMuseums: 'Bảo tàng', navExhibitions: 'Triển lãm - Workshop', navCulture: 'Sự kiện văn hoá', navOther: 'Khác', navPhotos: 'Bộ ảnh',
-    mySaved: 'Sự kiện đã lưu', emptySaved: 'Chưa lưu sự kiện nào. Nhấn biểu tượng lưu trên thẻ để lên kế hoạch trải nghiệm.',
+    mySaved: 'Đã lưu', emptySaved: 'Chưa lưu sự kiện nào. Nhấn biểu tượng lưu trên thẻ để lên kế hoạch trải nghiệm.',
     clearSaved: 'Xoá tất cả', goWeekend: 'Lên kế hoạch cuối tuần',
-    footerAbout: 'Cẩm nang số du lịch văn hoá Hà Nội — đồng hành cùng bạn khám phá bảo tàng, triển lãm, workshop và các sự kiện văn hoá đặc sắc. Chạm một tọa độ, mở một câu chuyện.',
+    footerAbout: 'Cẩm nang số du lịch văn hoá Hà Nội — đồng hành cùng bạn khám phá bảo tàng, triển lãm, workshop và các sự kiện văn hoá đặc sắc. Chạm một toạ độ, mở một câu chuyện.',
     explore: 'Khám phá', districts: 'Khu vực nổi bật', admin: 'Quản trị viên',
     allRights: '© 2026 CHẤM TOẠ ĐỘ. Bản quyền thuộc về Chấm Toạ Độ.',
     loadMore: 'Xem thêm địa điểm', showing: 'Đang hiển thị', of: '/',
@@ -146,6 +146,20 @@ export const DISTRICT_LABELS: Record<string, string> = {
 };
 
 export function loc(lang: Lang, v: { vi: string; en: string }): string { return lang === 'vi' ? v.vi : v.en; }
+
+/** Localize free-form display-date strings (seed data is authored in VI). */
+export function displayDates(dates: string, lang: Lang): string {
+  if (lang === 'vi' || !dates) return dates;
+  const pairs: [string, string][] = [
+    ['Các tối cuối tuần', 'Weekend evenings'],
+    ['Cuối tuần hằng tuần', 'Every weekend'],
+    ['Thứ Bảy – Chủ Nhật sắp tới', 'This coming Sat–Sun'],
+    ['Đang diễn ra đến', 'Running until'],
+    ['Mở quanh năm', 'Open year-round'],
+    ['đến', 'until'],
+  ];
+  return pairs.reduce((s, [vi, en]) => s.split(vi).join(en), dates);
+}
 
 /** admin-editable site setting text, falling back to the built-in dictionary when blank */
 export function stext(settings: any, lang: Lang, field: string, fallback: DictKey): string {

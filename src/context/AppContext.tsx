@@ -27,8 +27,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [bookmarks, setBm] = useState<string[]>(() => getBookmarks());
   const [toast, setToast] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
-  const [savedOpen, setSavedOpen] = useState(false);
-  const [eventOpen, setEventOpen] = useState(false);
+  const [savedOpenRaw, setSavedOpenRaw] = useState(false);
+  const [eventOpenRaw, setEventOpenRaw] = useState(false);
+  // drawers/modals are mutually exclusive — opening one closes the other
+  const setSavedOpen = useCallback((v: boolean) => { setSavedOpenRaw(v); if (v) setEventOpenRaw(false); }, []);
+  const setEventOpen = useCallback((v: boolean) => { setEventOpenRaw(v); if (v) setSavedOpenRaw(false); }, []);
+  const savedOpen = savedOpenRaw;
+  const eventOpen = eventOpenRaw;
   const [, setStore] = useState<StoreData>(() => getStore());
   const [storeTick, setStoreTick] = useState(0);
   const [supaUser, setSupaUser] = useState<{ id: string; email?: string } | null>(() => getSession()?.user || null);

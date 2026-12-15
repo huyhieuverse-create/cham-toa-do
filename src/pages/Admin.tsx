@@ -89,7 +89,7 @@ export default function Admin() {
           </form>
           <p className="mt-4 rounded-xl bg-beige border border-line px-4 py-2.5 text-[12px] text-meta">{cloud
             ? (lang === 'vi' ? `Đăng nhập bằng tài khoản Supabase Auth${supaUser ? '' : ''}.` : 'Sign in with your Supabase Auth account.')
-            : <>{lang === 'vi' ? 'Mật khẩu demo (ghi trong README):' : 'Demo password (in README):'} <b className="text-primary">chamtoado2026</b></>}</p>
+            : <>{lang === 'vi' ? 'Đăng nhập bằng mật khẩu demo của dự án (ghi trong README).' : 'Sign in with the project demo password (see README).'}</>}</p>
         </div>
       </main>
     );
@@ -330,7 +330,7 @@ export default function Admin() {
                 const on = settingsDraft.weekIds.includes(x.id);
                 return (
                   <label key={x.id} className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-[13px] font-medium ${on ? 'border-primary bg-primary/5 text-primary' : 'border-line bg-white text-ink/80'}`}>
-                    <input type="checkbox" checked={on} className="h-4 w-4 accent-[#328E1F]" onChange={() => {
+                    <input type="checkbox" checked={on} className="h-4 w-4 accent-[#1F6B12]" onChange={() => {
                       if (on) setSettingsDraft({ ...settingsDraft, weekIds: settingsDraft.weekIds.filter((id: string) => id !== x.id) });
                       else if (settingsDraft.weekIds.length >= 3) showToast(lang === 'vi' ? 'Tối đa 3 bài cho mục này' : 'Maximum 3 picks');
                       else setSettingsDraft({ ...settingsDraft, weekIds: [...settingsDraft.weekIds, x.id] });
@@ -438,7 +438,7 @@ export default function Admin() {
       {tab === 'announce' && (
         <div className="mt-6 max-w-2xl rounded-3xl border border-line bg-white p-6 shadow-card">
           <label className="flex items-center gap-3 text-[14.5px] font-semibold text-ink">
-            <input type="checkbox" checked={ann.enabled} onChange={(e) => setAnn({ ...ann, enabled: e.target.checked })} className="h-5 w-5 accent-[#328E1F]" />
+            <input type="checkbox" checked={ann.enabled} onChange={(e) => setAnn({ ...ann, enabled: e.target.checked })} className="h-5 w-5 accent-[#1F6B12]" />
             {lang === 'vi' ? 'Hiển thị thanh thông báo trên cùng trang chủ' : 'Show the top announcement bar'}
           </label>
           <label className="mt-5 block"><span className={lbl}>{lang === 'vi' ? 'Nội dung (VI)' : 'Message (VI)'}</span><textarea rows={3} className={inp} value={ann.textVi} onChange={(e) => setAnn({ ...ann, textVi: e.target.value })} /></label>

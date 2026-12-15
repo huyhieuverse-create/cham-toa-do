@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, Facebook, ImagePlus, PenLine, Send, Upload, X } from 'lucide-react';
@@ -15,16 +15,23 @@ import { Mail, MapPin } from 'lucide-react';
 
 export function EventModal() {
   const { eventOpen, setEventOpen, lang, showToast } = useApp();
-  const [form, setForm] = useState({ name: '', time: '', location: '', source: '' });
+  const [form, setForm] = useState({ name: '', time: '', location: '', source: '', category: 'su-kien-van-hoa', cost: 'mien-phi' });
   const [sent, setSent] = useState(false);
   const [mode, setMode] = useState<'event' | 'article'>('event');
   const close = () => { setEventOpen(false); window.setTimeout(() => { setSent(false); setMode('event'); }, 300); };
+  useEffect(() => {
+    if (!eventOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventOpen]);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     addSubmission({ ...form, at: new Date().toISOString() });
     setSent(true); showToast(t(lang, 'sentOk'));
   };
-  const input = "w-full rounded-xl border border-line bg-white px-4 py-3 text-[14px] outline-none focus:border-accent focus:ring-2 focus:ring-accentLight/30 transition placeholder:text-meta/60";
+  const input = "w-full rounded-xl border border-line bg-white px-4 py-3 text-[14px] outline-none focus:border-accent focus:ring-2 focus:ring-accentLight/30 transition placeholder:text-[#5A6B5A]";
   return (
     <AnimatePresence>
       {eventOpen && (
@@ -64,6 +71,12 @@ export function EventModal() {
                         <input required value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} className={input} placeholder={lang === 'vi' ? '20/12/2026 – 15/01/2027' : 'Dec 20 – Jan 15'} /></label>
                       <label className="block"><span className="mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-primary">{t(lang, 'eventLocation')} *</span>
                         <input required value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className={input} placeholder={lang === 'vi' ? 'Tên địa điểm, quận' : 'Venue, district'} /></label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3.5">
+                      <label className="block"><span className="mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-primaryDark">{t(lang, 'category')}</span>
+                        <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={input}>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c][lang]}</option>)}</select></label>
+                      <label className="block"><span className="mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-primaryDark">{t(lang, 'cost')}</span>
+                        <select value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} className={input}>{COSTS.map((c) => <option key={c} value={c}>{COST_LABELS[c][lang]}</option>)}</select></label>
                     </div>
                     <label className="block"><span className="mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-primary">{t(lang, 'sourceLink')}</span>
                       <input type="url" value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} className={input} placeholder="https://…" /></label>
@@ -198,14 +211,14 @@ export function Footer({ onNavigate }: { onNavigate?: (s: NavSignal) => void }) 
   return (
     <footer className="bg-primaryDark text-beige">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-14 grid gap-10 md:grid-cols-12">
-        <div className="md:col-span-5">
+        <div className="md:col-span-4">
           <Wordmark lang={lang} light large />
           <p className="mt-5 text-[14px] leading-relaxed text-beige/75 max-w-sm">{stext(store.settings, lang, 'footerAbout', 'footerAbout')}</p>
           <a href={FB_URL} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-full border border-beige/30 px-5 py-2.5 text-[13px] font-semibold hover:bg-accentLight hover:border-accentLight hover:text-primaryDark transition-colors">
             <Facebook size={16} /> {t(lang, 'followFb')}
           </a>
         </div>
-        <nav className="md:col-span-3" aria-label={t(lang, 'explore')}>
+        <nav className="md:col-span-2" aria-label={t(lang, 'explore')}>
           <h3 className="text-[11px] font-bold uppercase tracking-[0.28em] text-accentLight">{t(lang, 'explore')}</h3>
           <ul className="mt-4 space-y-2.5 text-[14px]">
             <li><button onClick={() => onNavigate?.({ kind: 'ongoing' })} className="hover:text-sage transition-colors">{t(lang, 'ctaExplore')}</button></li>
@@ -221,14 +234,13 @@ export function Footer({ onNavigate }: { onNavigate?: (s: NavSignal) => void }) 
             {districts.map((d) => <li key={d}><button onClick={() => onNavigate?.({ kind: 'district', district: d })} className="hover:text-sage transition-colors">{d}</button></li>)}
           </ul>
         </div>
-        <div className="md:col-span-2">
+        <div className="md:col-span-4">
           <h3 className="text-[11px] font-bold uppercase tracking-[0.28em] text-accentLight">Chấm Toạ Độ</h3>
           <ul className="mt-4 space-y-2.5 text-[13.5px]">
-            <li><a href="mailto:chamtoado.ajc@gmail.com" className="inline-flex items-start gap-1.5 hover:text-sage transition-colors break-all"><Mail size={14} className="mt-0.5 shrink-0" />chamtoado.ajc@gmail.com</a></li>
+            <li><a href="mailto:chamtoado.ajc@gmail.com" className="inline-flex items-start gap-1.5 whitespace-nowrap hover:text-sage transition-colors"><Mail size={14} className="mt-0.5 shrink-0" />chamtoado.ajc@gmail.com</a></li>
             <li className="inline-flex items-start gap-1.5 text-beige/85"><MapPin size={14} className="mt-0.5 shrink-0" /><span>36 Xuân Thủy, Dịch Vọng Hậu,<br />Cầu Giấy, Hà Nội</span></li>
             <li><a href={FB_URL} target="_blank" rel="noreferrer" className="hover:text-sage transition-colors">Facebook</a></li>
             <li><Link to="/bo-anh" className="hover:text-sage transition-colors">{t(lang, 'navPhotos')}</Link></li>
-            <li><Link to="/admin" className="text-beige/60 hover:text-sage transition-colors">{t(lang, 'admin')} · /admin</Link></li>
           </ul>
         </div>
       </div>

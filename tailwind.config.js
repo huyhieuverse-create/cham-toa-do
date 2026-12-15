@@ -12,13 +12,17 @@ export default {
         cream2: '#F4F8E8',       // Light pill surface alt
         line: '#D9E5C4',         // Sage tint border (#92CF83 @ ~25% on cream)
         sage: '#92CF83',         // Soft Sage / Mint highlight
-        primary: '#328E1F',      // Primary Leaf Green
+        primary: '#1F6B12',      // Accessible leaf green (WCAG AA w/ white + cream) — filled buttons, active chips, badges, labels
+        primaryAccessible: '#1F6B12',
+        leaf: '#328E1F',         // Decorative leaf green only (large icons, dots, borders)
         primaryDark: '#0D5107',  // Deep Forest Green
         accent: '#0D5107',       // Hover / deep accents
         accentLight: '#92CF83',  // Sage (use on dark/green surfaces; on cream use primary)
       },
       fontFamily: {
-        serif: ['"DFVN Le Petit Cochon"', '"Be Vietnam Pro"', 'sans-serif'],
+        // `serif` intentionally maps to the clean sans stack: small UI/card titles use font-serif classes
+        // and must stay crisp sans (Be Vietnam Pro). Large display headings (>=24px) use `brand`.
+        serif: ['"Be Vietnam Pro"', '"Plus Jakarta Sans"', 'sans-serif'],
         brand: ['"DFVN Le Petit Cochon"', '"Be Vietnam Pro"', 'sans-serif'],
         sans: ['"Be Vietnam Pro"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
       },
