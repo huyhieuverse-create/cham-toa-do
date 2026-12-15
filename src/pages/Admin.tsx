@@ -1,0 +1,369 @@
+import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { ArrowDown, ArrowUp, Camera, ChevronLeft, Download, FileJson, Lock, LogOut, Plus, RotateCcw, Save, Trash2, Upload, X } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { t, loc, CATEGORY_LABELS, TIME_LABELS } from '../i18n';
+import type { Article, PhotoEssay, FanPost } from '../types';
+import { CATEGORIES, DISTRICTS, COSTS, TIMES } from '../components/FilterBar';
+import { deleteArticle, deleteEssay, deleteFanPost, exportJSON, fileToCompressedDataUrl, getSubmissions, importJSON, resetToSeed, saveFanPosts, setAnnouncement, setFeatured, setSettings, upsertArticle, upsertEssay, upsertFanPost } from '../services/contentStore';
+import { SafeImage, Wordmark } from '../components/Logo';
+import ArticleEditor from './ArticleEditor';
+
+export const ADMIN_PASSWORD = 'chamtoado2026'; // demo password — documented in README, change before production
+
+const slugify = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'bai-viet';
+const L = (vi = '', en = '') => ({ vi, en });
+const inp = "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[13.5px] outline-none focus:border-accent focus:ring-2 focus:ring-accentLight/30";
+const lbl = "mb-1 block text-[11px] font-bold uppercase tracking-wider text-primary";
+
+function blankArticle(): Article {
+  const now = new Date();
+  return {
+    id: 'a' + Date.now(), slug: 'bai-viet-moi', title: L(), excerpt: L(), category: 'khac',
+    timeStatus: 'dang-dien-ra', startDate: null, endDate: null, costType: 'mien-phi', district: 'Hoàn Kiếm', address: '',
+    openingHours: L('08:00 – 17:00', '8:00 AM – 5:00 PM'), priceNote: L('Miễn phí tham quan', 'Free admission'),
+    schedule: L('', ''), dates: '', heroImage: '', gallery: [],
+    articleSections: [0, 1, 2, 3].map(() => ({ heading: L(), body: [] })),
+    visitorTips: [],
+    tags: [], author: 'Chấm Toạ Độ', updatedAt: now.toLocaleDateString('vi-VN'), createdAt: Date.now(),
+    views: 0, featured: false, mapsUrl: 'https://www.google.com/maps/search/?api=1&query=H%C3%A0+N%E1%BB%99i', sourceUrl: '',
+  };
+}
+
+export default function Admin() {
+  const { lang, showToast, store, setLang } = useApp();
+  const [authed, setAuthed] = useState(() => { try { return sessionStorage.getItem('chamtoado.admin') === '1'; } catch { return false; } });
+  const [pass, setPass] = useState('');
+  const [tab, setTab] = useState<'articles' | 'essays' | 'fan' | 'settings' | 'announce' | 'data'>('articles');
+  const [draft, setDraft] = useState<Article | null>(null);
+  const [essayDraft, setEssayDraft] = useState<PhotoEssay | null>(null);
+  const [ann, setAnn] = useState({ ...store.announcement });
+  const [fanDraft, setFanDraft] = useState<FanPost | null>(null);
+  const [settingsDraft, setSettingsDraft] = useState(() => JSON.parse(JSON.stringify(store.settings)));
+  const fileRef = useRef<HTMLInputElement>(null);
+  const galleryFileRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const submissions = useMemo(() => getSubmissions(), [tab]);
+
+  if (!authed) {
+    return (
+      <main className="mx-auto max-w-md px-4 py-20">
+        <div className="rounded-3xl border border-line bg-white p-8 shadow-card text-center">
+          <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white"><Lock size={24} /></span>
+          <h1 className="mt-4 font-serif text-[26px] font-bold text-primary">{t(lang, 'adminTitle')}</h1>
+          <p className="mt-1.5 text-[13px] text-meta">CHẤM TOẠ ĐỘ · /admin</p>
+          <form className="mt-6 space-y-3" onSubmit={(e) => {
+            e.preventDefault();
+            if (pass === ADMIN_PASSWORD) { setAuthed(true); try { sessionStorage.setItem('chamtoado.admin', '1'); } catch {} }
+            else showToast(t(lang, 'wrongPass'));
+          }}>
+            <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder={t(lang, 'password')} className={inp + ' text-center'} autoFocus />
+            <button className="w-full rounded-full bg-primary text-white py-3 text-[14px] font-semibold hover:bg-accent transition-colors">{t(lang, 'login')}</button>
+          </form>
+          <p className="mt-4 rounded-xl bg-beige border border-line px-4 py-2.5 text-[12px] text-meta">{lang === 'vi' ? 'Mật khẩu demo (ghi trong README):' : 'Demo password (in README):'} <b className="text-primary">chamtoado2026</b></p>
+        </div>
+      </main>
+    );
+  }
+
+  const logout = () => { setAuthed(false); try { sessionStorage.removeItem('chamtoado.admin'); } catch {} };
+  const saveArticle = () => {
+    if (!draft) return;
+    if (!draft.title.vi.trim()) { showToast(lang === 'vi' ? 'Nhập tiêu đề tiếng Việt trước' : 'Enter the Vietnamese title first'); return; }
+    const clean: Article = { ...draft, slug: draft.slug || slugify(draft.title.vi), updatedAt: new Date().toLocaleDateString('vi-VN') };
+    if (!clean.heroImage && clean.gallery[0]) clean.heroImage = clean.gallery[0].src;
+    if (!clean.gallery.length && clean.heroImage) clean.gallery = [{ src: clean.heroImage, caption: 'Ảnh bìa' }];
+    upsertArticle(clean); if (clean.featured) setFeatured(clean.id); setDraft(null); showToast(lang === 'vi' ? 'Đã lưu bài viết' : 'Article saved');
+  };
+  const onCoverFile = async (f: File | undefined) => { if (!f || !draft) return; const url = await fileToCompressedDataUrl(f); setDraft({ ...draft, heroImage: url }); };
+  const onFanFile = async (f: File | undefined) => { if (!f || !fanDraft) return; const url = await fileToCompressedDataUrl(f); setFanDraft({ ...fanDraft, image: url }); };
+  const moveFan = (i: number, dir: -1 | 1) => {
+    const posts = [...store.fanPosts]; const j = i + dir; if (j < 0 || j >= posts.length) return;
+    [posts[i], posts[j]] = [posts[j], posts[i]]; saveFanPosts(posts);
+  };
+  const onGalleryFiles = async (files: FileList | null) => {
+    if (!files || !draft) return;
+    const imgs = await Promise.all([...files].slice(0, 8).map(async (f) => ({ src: await fileToCompressedDataUrl(f), caption: '' })));
+    setDraft({ ...draft, gallery: [...draft.gallery, ...imgs] });
+  };
+  const downloadExport = () => {
+    const blob = new Blob([exportJSON()], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cham-toa-do-content.json'; a.click(); URL.revokeObjectURL(a.href);
+    showToast(t(lang, 'exported'));
+  };
+  const doImport = async (f: File | undefined) => {
+    if (!f) return;
+    const ok = importJSON(await f.text());
+    showToast(ok ? t(lang, 'imported') : (lang === 'vi' ? 'File JSON không hợp lệ' : 'Invalid JSON file'));
+  };
+
+  const tabBtn = (k: typeof tab, label: string) => (
+    <button onClick={() => { setTab(k); setDraft(null); setEssayDraft(null); setFanDraft(null); if (k === 'announce') setAnn({ ...store.announcement }); if (k === 'settings') setSettingsDraft(JSON.parse(JSON.stringify(store.settings))); }} aria-pressed={tab === k}
+      className={`rounded-full px-4 py-2.5 text-[13px] font-semibold transition-colors ${tab === k ? 'bg-primary text-white' : 'bg-white border border-line text-primary hover:border-accent'}`}>{label}</button>
+  );
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 sm:px-6 py-8 pb-24">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Wordmark lang={lang} />
+        <div className="flex items-center gap-2">
+          <div className="flex items-center border border-line bg-white rounded-full p-0.5 text-[12px] font-bold">
+            <button onClick={() => setLang('vi')} className={`px-2.5 py-1 rounded-full ${lang === 'vi' ? 'bg-primary text-white' : 'text-meta'}`}>VI</button>
+            <button onClick={() => setLang('en')} className={`px-2.5 py-1 rounded-full ${lang === 'en' ? 'bg-primary text-white' : 'text-meta'}`}>EN</button>
+          </div>
+          <Link to="/" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent"><ChevronLeft size={14} /> {t(lang, 'backHome')}</Link>
+          <button onClick={logout} className="inline-flex items-center gap-1.5 rounded-full bg-ink text-white px-4 py-2 text-[12.5px] font-semibold hover:bg-primary"><LogOut size={14} /> {t(lang, 'logout')}</button>
+        </div>
+      </div>
+
+      <h1 className="mt-8 font-serif text-[30px] font-bold text-primary">{t(lang, 'adminTitle')}</h1>
+      <div className="mt-3 grid grid-cols-3 gap-3 max-w-xl">
+        {[[String(store.articles.length), t(lang, 'totalArticles')], [String(store.photoEssays.length), t(lang, 'essays')], [String(store.articles.filter((a) => a.featured).length), t(lang, 'featuredLbl')]].map(([n, l]) => (
+          <div key={l} className="rounded-2xl border border-line bg-white p-4 text-center shadow-card">
+            <p className="font-serif text-[26px] font-bold text-primary tabular">{n}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-meta">{l}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-6 flex flex-wrap gap-2">
+        {tabBtn('articles', lang === 'vi' ? 'Bài viết' : 'Articles')}
+        {tabBtn('essays', t(lang, 'photoEssaysTitle'))}
+        {tabBtn('fan', 'Fanpage Feed')}
+        {tabBtn('settings', lang === 'vi' ? 'Trang chủ & Giao diện' : 'Homepage & Interface')}
+        {tabBtn('announce', t(lang, 'announcementMgr'))}
+        {tabBtn('data', lang === 'vi' ? 'Dữ liệu & Sự kiện gửi về' : 'Data & Submissions')}
+      </div>
+
+      {tab === 'articles' && !draft && (
+        <div className="mt-6">
+          <button onClick={() => setDraft(blankArticle())} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[14px] font-semibold hover:bg-accent transition-colors"><Plus size={16} /> {t(lang, 'createNew')}</button>
+          <div className="mt-5 space-y-3">
+            {store.articles.map((a) => (
+              <div key={a.id} className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-card">
+                <div className="w-full sm:w-[110px] h-[70px] shrink-0 rounded-xl overflow-hidden border border-line"><SafeImage src={a.heroImage} alt="" className="w-full h-full object-cover" ratioClass="aspect-[4/3]" /></div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-serif text-[16.5px] font-bold truncate">{loc(lang, a.title)}</p>
+                  <p className="text-[12px] text-meta">{CATEGORY_LABELS[a.category]?.[lang]} · {a.district} · {TIME_LABELS[a.timeStatus]?.[lang]} · /{a.slug} · {a.views.toLocaleString()} views</p>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <button onClick={() => setDraft(JSON.parse(JSON.stringify(a)))} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">{t(lang, 'edit')}</button>
+                  <button onClick={() => { if (window.confirm(t(lang, 'confirmDel'))) { deleteArticle(a.id); showToast(lang === 'vi' ? 'Đã xoá' : 'Deleted'); } }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'articles' && draft && (
+        <ArticleEditor draft={draft} onChange={setDraft} onSave={saveArticle} onCancel={() => setDraft(null)} />
+      )}
+
+      {tab === 'essays' && !essayDraft && (
+        <div className="mt-6">
+          <button onClick={() => setEssayDraft({ id: 'pe' + Date.now(), slug: 'bo-anh-moi', title: L(), excerpt: L(), cover: '', gallery: [], location: 'Hoàn Kiếm', author: 'Chấm Toạ Độ', date: new Date().toLocaleDateString('vi-VN'), tags: [] })}
+            className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[14px] font-semibold hover:bg-accent"><Plus size={16} /> {lang === 'vi' ? 'Tạo bộ ảnh mới' : 'Create photo essay'}</button>
+          <div className="mt-5 space-y-3">
+            {store.photoEssays.map((e) => (
+              <div key={e.id} className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-card">
+                <div className="w-full sm:w-[110px] h-[70px] shrink-0 rounded-xl overflow-hidden border border-line"><SafeImage src={e.cover} alt="" className="w-full h-full object-cover" ratioClass="aspect-[4/3]" /></div>
+                <div className="flex-1 min-w-0"><p className="font-serif text-[16.5px] font-bold truncate">{loc(lang, e.title)}</p><p className="text-[12px] text-meta">{e.location} · {e.gallery.length} {lang === 'vi' ? 'ảnh' : 'photos'} · /bo-anh</p></div>
+                <div className="flex gap-2 shrink-0">
+                  <button onClick={() => setEssayDraft(JSON.parse(JSON.stringify(e)))} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">{t(lang, 'edit')}</button>
+                  <button onClick={() => { if (window.confirm(t(lang, 'confirmDel'))) { deleteEssay(e.id); showToast(lang === 'vi' ? 'Đã xoá' : 'Deleted'); } }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'essays' && essayDraft && (
+        <div className="mt-6 rounded-3xl border border-line bg-white p-5 sm:p-7 shadow-card">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-serif text-[22px] font-bold text-primary">{t(lang, 'edit')}</h2>
+            <div className="flex gap-2">
+              <button onClick={() => setEssayDraft(null)} className="rounded-full border border-line px-5 py-2.5 text-[13px] font-semibold text-meta">{t(lang, 'cancel')}</button>
+              <button onClick={() => { if (!essayDraft.title.vi.trim()) { showToast('Nhập tiêu đề'); return; } upsertEssay({ ...essayDraft, slug: essayDraft.slug || slugify(essayDraft.title.vi) }); setEssayDraft(null); showToast(lang === 'vi' ? 'Đã lưu bộ ảnh' : 'Saved'); }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-2.5 text-[13px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
+            </div>
+          </div>
+          <div className="mt-5 grid md:grid-cols-2 gap-4">
+            <label className="block"><span className={lbl}>{t(lang, 'titleVi')} *</span><input className={inp} value={essayDraft.title.vi} onChange={(e) => setEssayDraft({ ...essayDraft, title: { ...essayDraft.title, vi: e.target.value }, slug: slugify(e.target.value) })} /></label>
+            <label className="block"><span className={lbl}>{t(lang, 'titleEn')}</span><input className={inp} value={essayDraft.title.en} onChange={(e) => setEssayDraft({ ...essayDraft, title: { ...essayDraft.title, en: e.target.value } })} /></label>
+            <label className="block"><span className={lbl}>{t(lang, 'coverUrl')}</span><input className={inp} value={essayDraft.cover} onChange={(e) => setEssayDraft({ ...essayDraft, cover: e.target.value })} /></label>
+            <label className="block"><span className={lbl}>{lang === 'vi' ? 'Địa điểm' : 'Location'}</span><input className={inp} value={essayDraft.location} onChange={(e) => setEssayDraft({ ...essayDraft, location: e.target.value })} /></label>
+            <label className="block"><span className={lbl}>{lang === 'vi' ? 'Tóm tắt (VI)' : 'Excerpt (VI)'}</span><textarea rows={3} className={inp} value={essayDraft.excerpt.vi} onChange={(e) => setEssayDraft({ ...essayDraft, excerpt: { ...essayDraft.excerpt, vi: e.target.value } })} /></label>
+            <label className="block"><span className={lbl}>{lang === 'vi' ? 'Tóm tắt (EN)' : 'Excerpt (EN)'}</span><textarea rows={3} className={inp} value={essayDraft.excerpt.en} onChange={(e) => setEssayDraft({ ...essayDraft, excerpt: { ...essayDraft.excerpt, en: e.target.value } })} /></label>
+            <label className="block md:col-span-2"><span className={lbl}>{t(lang, 'galleryMgr')} — URL | Caption (mỗi dòng 1 ảnh)</span>
+              <textarea rows={8} className={inp} value={essayDraft.gallery.map((g) => `${g.src.startsWith('data:') ? '[uploaded]' : g.src} | ${g.caption}`).join('\n')}
+                onChange={(e) => setEssayDraft({ ...essayDraft, gallery: e.target.value.split('\n').filter(Boolean).map((line) => { const [src, caption] = line.split('|').map((s) => s.trim()); return { src: src || '', caption: caption || '' }; }) })} /></label>
+            <label className="block md:col-span-2"><span className={lbl}>Tags (phẩy)</span><input className={inp} value={essayDraft.tags.join(', ')} onChange={(e) => setEssayDraft({ ...essayDraft, tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} /></label>
+          </div>
+        </div>
+      )}
+
+      {tab === 'fan' && !fanDraft && (
+        <div className="mt-6">
+          <button onClick={() => setFanDraft({ id: 'fan' + Date.now(), image: '', caption: L(), time: lang === 'vi' ? 'Vừa xong' : 'Just now', likes: '0', link: 'https://www.facebook.com/profile.php?id=61582685186613' })}
+            className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[14px] font-semibold hover:bg-accent"><Plus size={16} /> {lang === 'vi' ? 'Thêm bài Fanpage mới' : 'Add fanpage post'}</button>
+          <p className="mt-2 text-[12.5px] text-meta">{lang === 'vi' ? 'Thẻ Fanpage trên trang chủ hiển thị tối đa 8 bài đầu. Dùng mũi tên để sắp xếp thứ tự hiển thị.' : 'The homepage fanpage strip shows the first 8 posts. Use arrows to reorder.'}</p>
+          <div className="mt-5 space-y-3">
+            {store.fanPosts.map((p, i) => (
+              <div key={p.id} className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-card">
+                <div className="w-full sm:w-[76px] h-[76px] shrink-0 rounded-xl overflow-hidden border border-line"><SafeImage src={p.image} alt="" className="w-full h-full object-cover" ratioClass="aspect-square" /></div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[14px] leading-snug line-clamp-2">{loc(lang, p.caption)}</p>
+                  <p className="mt-1 text-[12px] text-meta">{p.time} · ♥ {p.likes}</p>
+                </div>
+                <div className="flex gap-1.5 shrink-0">
+                  <button title="Lên" onClick={() => moveFan(i, -1)} className="p-2 rounded-lg border border-line text-primary hover:border-accent"><ArrowUp size={14} /></button>
+                  <button title="Xuống" onClick={() => moveFan(i, 1)} className="p-2 rounded-lg border border-line text-primary hover:border-accent"><ArrowDown size={14} /></button>
+                  <button onClick={() => setFanDraft(JSON.parse(JSON.stringify(p)))} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">{t(lang, 'edit')}</button>
+                  <button onClick={() => { if (window.confirm(t(lang, 'confirmDel'))) { deleteFanPost(p.id); showToast(lang === 'vi' ? 'Đã xoá' : 'Deleted'); } }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'fan' && fanDraft && (
+        <div className="mt-6 rounded-3xl border border-line bg-white p-5 sm:p-7 shadow-card max-w-3xl">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-serif text-[22px] font-bold text-primary">{t(lang, 'edit')}</h2>
+            <div className="flex gap-2">
+              <button onClick={() => setFanDraft(null)} className="rounded-full border border-line px-5 py-2.5 text-[13px] font-semibold text-meta">{t(lang, 'cancel')}</button>
+              <button onClick={() => { if (!fanDraft.caption.vi.trim()) { showToast('Nhập chú thích (VI)'); return; } if (!fanDraft.image) { showToast(lang === 'vi' ? 'Thêm URL ảnh hoặc tải ảnh lên' : 'Add an image URL or upload'); return; } upsertFanPost(fanDraft); setFanDraft(null); showToast(lang === 'vi' ? 'Đã lưu bài Fanpage' : 'Saved'); }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-2.5 text-[13px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
+            </div>
+          </div>
+          <div className="mt-5 grid sm:grid-cols-2 gap-4">
+            <label className="block sm:col-span-2"><span className={lbl}>{lang === 'vi' ? 'URL ảnh (tỉ lệ 4:5 dọc đẹp nhất)' : 'Image URL (4:5 portrait works best)'}</span>
+              <div className="flex gap-2">
+                <input className={inp + ' flex-1'} value={fanDraft.image.startsWith('data:') ? '' : fanDraft.image} placeholder="https://…" onChange={(e) => setFanDraft({ ...fanDraft, image: e.target.value })} />
+                <button onClick={() => galleryFileRef.current?.click()} className="inline-flex items-center gap-2 rounded-xl bg-white border border-line px-4 py-2.5 text-[13px] font-semibold text-primary hover:border-accent"><Upload size={15} /> {t(lang, 'upload')}</button>
+                <input ref={galleryFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFanFile(e.target.files?.[0])} />
+              </div></label>
+            {fanDraft.image && <div className="w-[130px] rounded-xl overflow-hidden border border-line sm:col-span-2"><SafeImage src={fanDraft.image} alt="" ratioClass="aspect-[4/5]" className="w-full h-full object-cover" /></div>}
+            <label className="block"><span className={lbl}>{lang === 'vi' ? 'Chú thích (VI)' : 'Caption (VI)'}</span><textarea rows={3} className={inp} value={fanDraft.caption.vi} onChange={(e) => setFanDraft({ ...fanDraft, caption: { ...fanDraft.caption, vi: e.target.value } })} /></label>
+            <label className="block"><span className={lbl}>{lang === 'vi' ? 'Chú thích (EN)' : 'Caption (EN)'}</span><textarea rows={3} className={inp} value={fanDraft.caption.en} onChange={(e) => setFanDraft({ ...fanDraft, caption: { ...fanDraft.caption, en: e.target.value } })} /></label>
+            <label className="block"><span className={lbl}>{lang === 'vi' ? 'Thời gian hiển thị' : 'Displayed time'}</span><input className={inp} value={fanDraft.time} onChange={(e) => setFanDraft({ ...fanDraft, time: e.target.value })} placeholder="2 giờ trước" /></label>
+            <label className="block"><span className={lbl}>Likes</span><input className={inp} value={fanDraft.likes} onChange={(e) => setFanDraft({ ...fanDraft, likes: e.target.value })} placeholder="1.2K" /></label>
+            <label className="block sm:col-span-2"><span className={lbl}>Link bài viết (mặc định về Fanpage)</span><input className={inp} value={fanDraft.link} onChange={(e) => setFanDraft({ ...fanDraft, link: e.target.value })} /></label>
+          </div>
+        </div>
+      )}
+
+      {tab === 'settings' && (
+        <div className="mt-6 rounded-3xl border border-line bg-white p-5 sm:p-7 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-[22px] font-bold text-primary">{lang === 'vi' ? 'Chữ hiển thị trên trang chủ' : 'Homepage wording'}</h2>
+              <p className="mt-1 text-[13px] text-meta">{lang === 'vi' ? 'Sửa xong nhấn Lưu — trang chủ cập nhật ngay. Để trống một ngôn ngữ sẽ dùng chữ mặc định.' : 'Edit then Save — the homepage updates instantly. Blank fields fall back to defaults.'}</p>
+            </div>
+            <button onClick={() => { setSettings(settingsDraft); showToast(lang === 'vi' ? 'Đã lưu cài đặt trang chủ' : 'Homepage settings saved'); }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
+          </div>
+          <div className="mt-5 grid md:grid-cols-2 gap-4">
+            {([
+              ['heroHeadline', lang === 'vi' ? 'Tiêu đề lớn Hero' : 'Hero headline'],
+              ['heroSubtitle', lang === 'vi' ? 'Mô tả dưới tiêu đề Hero' : 'Hero subtitle'],
+              ['ctaExplore', lang === 'vi' ? 'Nút chính (Khám phá…)' : 'Primary CTA'],
+              ['ctaDirectory', lang === 'vi' ? 'Nút phụ (Danh bạ…)' : 'Secondary CTA'],
+              ['weekTitle', lang === 'vi' ? 'Tiêu đề mục Đáng đi tuần này' : '“This week” title'],
+              ['weekSub', lang === 'vi' ? 'Dòng mô tả nhỏ mục Tuần này' : '“This week” subtitle'],
+              ['photoEssaysTitle', lang === 'vi' ? 'Tiêu đề mục Bộ ảnh & Góc nhìn' : 'Photo essays title'],
+              ['photoEssaysSub', lang === 'vi' ? 'Mô tả mục Bộ ảnh' : 'Photo essays subtitle'],
+              ['fanTitle', lang === 'vi' ? 'Tiêu đề mục Fanpage' : 'Fanpage strip title'],
+              ['fanSub', lang === 'vi' ? 'Mô tả mục Fanpage' : 'Fanpage strip subtitle'],
+              ['footerAbout', lang === 'vi' ? 'Giới thiệu thương hiệu (Footer)' : 'Footer brand blurb'],
+            ] as const).map(([key, label]) => (
+              <label key={key} className="block">
+                <span className={lbl}>{label} — VI</span>
+                <textarea rows={key.includes('Subtitle') || key.includes('Sub') || key === 'footerAbout' ? 3 : 2} className={inp} value={settingsDraft[key]?.vi || ''} onChange={(e) => setSettingsDraft({ ...settingsDraft, [key]: { ...settingsDraft[key], vi: e.target.value } })} />
+                <span className={lbl + ' mt-3'}>{label} — EN</span>
+                <textarea rows={2} className={inp} value={settingsDraft[key]?.en || ''} onChange={(e) => setSettingsDraft({ ...settingsDraft, [key]: { ...settingsDraft[key], en: e.target.value } })} />
+              </label>
+            ))}
+          </div>
+
+          <div className="mt-7 rounded-2xl border border-line bg-beige p-4">
+            <p className="font-serif text-[17px] font-bold text-primary">{lang === 'vi' ? 'Bài viết nổi bật ở Hero (tiêu đề lớn bên trái)' : 'Hero featured story (large left headline)'}</p>
+            <select className={inp + ' mt-3 max-w-xl'} value={store.articles.find((x) => x.featured)?.id || ''} onChange={(e) => { setFeatured(e.target.value); showToast(lang === 'vi' ? 'Đã đổi bài nổi bật Hero' : 'Hero featured updated'); }}>
+              {store.articles.map((x) => <option key={x.id} value={x.id}>{loc(lang, x.title)}</option>)}
+            </select>
+            <p className="mt-4 font-serif text-[17px] font-bold text-primary">{t(lang, 'weekTitle')} <span className="font-sans text-[12px] font-semibold text-meta">({settingsDraft.weekIds.length}/3 · {lang === 'vi' ? 'để trống = tự chọn theo lượt xem' : 'empty = auto-pick by views'})</span></p>
+            <div className="mt-2.5 grid sm:grid-cols-2 gap-2">
+              {store.articles.map((x) => {
+                const on = settingsDraft.weekIds.includes(x.id);
+                return (
+                  <label key={x.id} className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-[13px] font-medium ${on ? 'border-primary bg-primary/5 text-primary' : 'border-line bg-white text-ink/80'}`}>
+                    <input type="checkbox" checked={on} className="h-4 w-4 accent-[#328E1F]" onChange={() => {
+                      if (on) setSettingsDraft({ ...settingsDraft, weekIds: settingsDraft.weekIds.filter((id: string) => id !== x.id) });
+                      else if (settingsDraft.weekIds.length >= 3) showToast(lang === 'vi' ? 'Tối đa 3 bài cho mục này' : 'Maximum 3 picks');
+                      else setSettingsDraft({ ...settingsDraft, weekIds: [...settingsDraft.weekIds, x.id] });
+                    }} />
+                    <span className="truncate">{loc(lang, x.title)}</span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[12px] text-meta">{lang === 'vi' ? 'Nhấn Lưu ở trên để áp dụng danh sách Tuần này.' : 'Press Save above to apply the week picks.'}</p>
+          </div>
+        </div>
+      )}
+
+      {tab === 'announce' && (
+        <div className="mt-6 max-w-2xl rounded-3xl border border-line bg-white p-6 shadow-card">
+          <label className="flex items-center gap-3 text-[14.5px] font-semibold text-ink">
+            <input type="checkbox" checked={ann.enabled} onChange={(e) => setAnn({ ...ann, enabled: e.target.checked })} className="h-5 w-5 accent-[#328E1F]" />
+            {lang === 'vi' ? 'Hiển thị thanh thông báo trên cùng trang chủ' : 'Show the top announcement bar'}
+          </label>
+          <label className="mt-5 block"><span className={lbl}>{lang === 'vi' ? 'Nội dung (VI)' : 'Message (VI)'}</span><textarea rows={3} className={inp} value={ann.textVi} onChange={(e) => setAnn({ ...ann, textVi: e.target.value })} /></label>
+          <label className="mt-4 block"><span className={lbl}>{lang === 'vi' ? 'Nội dung (EN)' : 'Message (EN)'}</span><textarea rows={3} className={inp} value={ann.textEn} onChange={(e) => setAnn({ ...ann, textEn: e.target.value })} /></label>
+          <label className="mt-4 block"><span className={lbl}>URL đích</span><input className={inp} value={ann.url} onChange={(e) => setAnn({ ...ann, url: e.target.value })} placeholder="#dia-diem hoặc https://…" /></label>
+          <button onClick={() => { setAnnouncement(ann); showToast(lang === 'vi' ? 'Đã cập nhật thanh thông báo' : 'Announcement updated'); }} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
+          {ann.enabled && ann.textVi && (
+            <div className="mt-5 rounded-xl bg-primary text-beige text-center text-[13px] px-4 py-2.5">{lang === 'vi' ? ann.textVi : ann.textEn}</div>
+          )}
+          <button onClick={() => setAnn((a) => ({ ...a, enabled: !a.enabled }))} className="mt-3 block text-[12.5px] font-bold underline underline-offset-2 text-accent">{lang === 'vi' ? 'Bật / tắt nhanh' : 'Quick toggle'}</button>
+        </div>
+      )}
+
+      {tab === 'data' && (
+        <div className="mt-6 grid lg:grid-cols-2 gap-5 items-start">
+          <div className="rounded-3xl border border-line bg-white p-6 shadow-card">
+            <h2 className="inline-flex items-center gap-2 font-serif text-[20px] font-bold text-primary"><FileJson size={20} /> {lang === 'vi' ? 'Dữ liệu (localStorage)' : 'Data (localStorage)'}</h2>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-meta">{lang === 'vi' ? 'Toàn bộ nội dung đang lưu tại trình duyệt này qua contentStore. Xuất JSON để sao lưu / chuyển máy, nhập lại khi cần. Khi nối Supabase/Firebase sau này, chỉ thay lớp services — giao diện giữ nguyên.' : 'All content lives in this browser via contentStore. Export JSON to back up or move devices. Swapping to Supabase/Firebase later only changes the service layer.'}</p>
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <button onClick={downloadExport} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-5 py-2.5 text-[13px] font-semibold hover:bg-accent"><Download size={15} /> {t(lang, 'exportJson')}</button>
+              <button onClick={() => importRef.current?.click()} className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-5 py-2.5 text-[13px] font-semibold text-primary hover:border-accent"><Upload size={15} /> {t(lang, 'importJson')}</button>
+              <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => doImport(e.target.files?.[0])} />
+              <button onClick={() => { if (window.confirm(lang === 'vi' ? 'Khôi phục toàn bộ dữ liệu mẫu? Nội dung đã sửa sẽ mất.' : 'Restore all seed data? Your edits will be lost.')) { resetToSeed(); showToast(t(lang, 'resetDone')); } }}
+                className="inline-flex items-center gap-2 rounded-full border border-sage/70 bg-white px-5 py-2.5 text-[13px] font-semibold text-primaryDark hover:border-primaryDark"><RotateCcw size={15} /> {t(lang, 'resetSeed')}</button>
+            </div>
+            <p className="mt-4 text-[12px] text-meta tabular">{store.articles.length} {t(lang, 'totalArticles')} · {store.photoEssays.length} {t(lang, 'essays')} · {store.fanPosts.length} fanpage posts</p>
+          </div>
+          <div className="rounded-3xl border border-line bg-white p-6 shadow-card">
+            <h2 className="font-serif text-[20px] font-bold text-primary">{lang === 'vi' ? 'Sự kiện gửi về từ độc giả' : 'Reader submissions'} <span className="text-[13px] font-sans font-bold bg-primary text-white rounded-full px-2 py-0.5 tabular align-middle">{submissions.length}</span></h2>
+            {submissions.length === 0 ? (
+              <p className="mt-3 text-[13.5px] text-meta">{lang === 'vi' ? 'Chưa có sự kiện nào được gửi qua form “Gửi sự kiện / Liên hệ” trên máy này.' : 'No submissions yet from the “Submit event” form on this device.'}</p>
+            ) : (
+              <ul className="mt-3 space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+                {submissions.map((s, i) => (
+                  <li key={i} className="rounded-xl bg-beige border border-line p-3.5 text-[13px]">
+                    <p className="font-bold text-ink">{s.name}</p>
+                    <p className="text-meta mt-0.5">{s.time} · {s.location}</p>
+                    {s.source && <a href={s.source} target="_blank" rel="noreferrer" className="text-accent underline break-all">{s.source}</a>}
+                    <p className="text-[11px] text-meta mt-1">{new Date(s.at).toLocaleString('vi-VN')}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button onClick={() => setDraft(null)} className="hidden"><X size={1} /></button>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

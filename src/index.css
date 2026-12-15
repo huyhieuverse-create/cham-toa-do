@@ -1,0 +1,60 @@
+/* Brand display font is declared in index.html via %BASE_URL% so it works under any hosting base path. */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary: #328E1F;
+  --beige: #F5F8EC;
+  --line: #92CF83;
+}
+
+html { scroll-behavior: smooth; color-scheme: light; }
+
+/* Brand-only ring/focus colours — overrides Tailwind preflight blue-500 ring default */
+*, ::before, ::after { --tw-ring-color: rgb(146 207 131 / 0.45); }
+:focus-visible { outline: 2px solid #328E1F; outline-offset: 2px; }
+input, select, textarea, button { accent-color: #328E1F; }
+body {
+  background: #F5F8EC;
+  color: #1F291F;
+  font-family: "Be Vietnam Pro", "Plus Jakarta Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: #328E1F; color: #F5F8EC; }
+
+/* thin elegant scrollbar */
+::-webkit-scrollbar { width: 10px; height: 8px; }
+::-webkit-scrollbar-track { background: #F5F8EC; }
+::-webkit-scrollbar-thumb { background: #92CF83; border-radius: 99px; border: 2px solid #F5F8EC; }
+::-webkit-scrollbar-thumb:hover { background: #328E1F; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* sliding underline for article titles */
+.link-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  transition: background-size 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .link-underline, .link-underline:hover { background-size: 100% 1px; }
+
+/* image hover zoom wrapper */
+.img-zoom { overflow: hidden; }
+.img-zoom img { transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.img-zoom:hover img, .group:hover .img-zoom img { transform: scale(1.03); }
+
+/* article body typography */
+.article-body p { line-height: 1.85; color: #1F291F; margin-bottom: 1.1rem; font-size: 1.029rem; }
+.article-body strong { color: #328E1F; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
