@@ -6,6 +6,8 @@ import { useApp } from '../context/AppContext';
 import { t, FB_URL, stext, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
 import { addSubmission, addContribution, fileToCompressedDataUrl } from '../services/contentStore';
 import { CATEGORIES, COSTS, DISTRICTS, TIMES } from './FilterBar';
+import RichTextBlock from './RichTextBlock';
+import { textToSections } from '../services/richText';
 import type { Article, CategoryKey, CostTypeKey, TimeStatusKey } from '../types';
 import { Wordmark } from './Logo';
 import type { NavSignal } from './Header';
@@ -29,7 +31,7 @@ export function EventModal() {
         <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-6">
           <motion.div key="ov" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-ink/50" onClick={close} />
           <motion.div key="md" initial={{ opacity: 0, y: 36, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="relative w-full max-w-[520px] max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-beige border border-line shadow-lift" role="dialog" aria-modal="true" aria-label={t(lang, 'submitTitle')}>
+            className="relative w-full max-w-[640px] max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-beige border border-line shadow-lift" role="dialog" aria-modal="true" aria-label={t(lang, 'submitTitle')}>
             <div className="flex items-center justify-between px-6 pt-5">
               <Wordmark lang={lang} />
               <button onClick={close} aria-label={t(lang, 'close')} className="p-2 text-meta hover:text-primary"><X size={20} /></button>
@@ -91,7 +93,7 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
     title: '', contactName: '', contactEmail: '', category: 'khac' as CategoryKey, district: DISTRICTS[1],
     timeStatus: 'dang-dien-ra' as TimeStatusKey, costType: 'mien-phi' as CostTypeKey,
     startDate: '', endDate: '', datesText: '', address: '', hours: '', price: '',
-    cover: '', excerpt: '', overview: '', highlights: '', experience: '', tips: '', source: '',
+    cover: '', excerpt: '', content: '', source: '',
   });
   const set = (patch: Partial<typeof f>) => setF((s) => ({ ...s, ...patch }));
   const lblCls = "mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-primary";
@@ -104,8 +106,7 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
       return;
     }
     const slug = f.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'dong-gop';
-    const paras = (text: string) => text.split(/\n\n+/).filter((x) => x.trim()).map((p) => ({ vi: p, en: p }));
-    const sec = (heading: string, text: string) => ({ heading: { vi: heading, en: heading }, body: paras(text) });
+    const bulletTips = f.content.split('\n').filter((l) => l.trim().startsWith('•')).map((l) => l.trim().replace(/^•\s*/, ''));
     const article: Article = {
       id: 'u' + Date.now(), slug, title: { vi: f.title, en: f.title }, excerpt: { vi: f.excerpt, en: f.excerpt },
       category: f.category, timeStatus: f.timeStatus,
@@ -114,13 +115,8 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
       district: f.district, address: f.address, openingHours: { vi: f.hours, en: f.hours },
       dates: f.datesText, schedule: { vi: '', en: '' },
       heroImage: f.cover, gallery: f.cover ? [{ src: f.cover, caption: 'Ảnh đóng góp' }] : [],
-      articleSections: [
-        sec('Tổng quan không gian & kiến trúc', f.overview),
-        sec('Điểm nhấn trưng bày / Hiện vật nổi bật', f.highlights),
-        sec('Trải nghiệm thực tế & góc chụp đẹp', f.experience),
-        sec('Kinh nghiệm tham quan', f.tips),
-      ],
-      visitorTips: f.tips.split('\n').filter((x) => x.trim()).map((line) => ({ vi: line, en: line })),
+      articleSections: textToSections(f.content, f.content, []),
+      visitorTips: bulletTips.map((line) => ({ vi: line, en: line })),
       tags: [], author: f.contactName.trim() ? `${lang === 'vi' ? 'Bạn đọc' : 'Reader'}: ${f.contactName.trim()}` : (lang === 'vi' ? 'Bạn đọc đóng góp' : 'Reader contribution'),
       updatedAt: new Date().toLocaleDateString('vi-VN'), createdAt: Date.now(), views: 0, featured: false,
       mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((f.address + ' ' + f.district + ' Hà Nội').trim())}`,
@@ -181,14 +177,11 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
         </div>
         <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Tóm tắt ngắn *' : 'Short summary *'}</span>
           <textarea required rows={2} value={f.excerpt} onChange={(e) => set({ excerpt: e.target.value })} className={input} /></label>
-        <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Tổng quan không gian & kiến trúc' : 'Space & architecture'}</span>
-          <textarea rows={3} value={f.overview} onChange={(e) => set({ overview: e.target.value })} className={input} /></label>
-        <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Điểm nhấn trưng bày' : 'Highlights'}</span>
-          <textarea rows={3} value={f.highlights} onChange={(e) => set({ highlights: e.target.value })} className={input} /></label>
-        <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Trải nghiệm thực tế' : 'Your experience'}</span>
-          <textarea rows={3} value={f.experience} onChange={(e) => set({ experience: e.target.value })} className={input} /></label>
-        <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Kinh nghiệm tham quan (mỗi dòng 1 mẹo)' : 'Visiting tips (one per line)'}</span>
-          <textarea rows={3} value={f.tips} onChange={(e) => set({ tips: e.target.value })} className={input} placeholder={lang === 'vi' ? 'Gửi xe ở cổng sau\nĐi sáng sớm để vắng' : 'Park at the back gate\nGo early to avoid crowds'} /></label>
+        <div>
+          <span className={lblCls}>{lang === 'vi' ? 'Nội dung bài viết — viết liền một khối *' : 'Article content — one flowing block *'}</span>
+          <RichTextBlock value={f.content} onChange={(v) => set({ content: v })} rows={10} />
+          <p className="mt-1.5 text-[11.5px] text-meta italic">{lang === 'vi' ? 'Mẹo: dòng bắt đầu bằng “•” sẽ được admin đưa thành danh sách kinh nghiệm tham quan.' : 'Tip: lines starting with “•” become the visiting-tips list after approval.'}</p>
+        </div>
         <label className="block"><span className={lblCls}>{t(lang, 'sourceLink')}</span>
           <input type="url" value={f.source} onChange={(e) => set({ source: e.target.value })} className={input} placeholder="https://…" /></label>
         <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary text-white py-3.5 text-[14.5px] font-semibold hover:bg-primaryDark transition-colors">

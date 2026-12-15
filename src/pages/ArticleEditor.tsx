@@ -11,96 +11,12 @@ import { CATEGORIES, COSTS, DISTRICTS, TIMES } from '../components/FilterBar';
 import { Badges } from '../components/Hero';
 import { SafeImage } from '../components/Logo';
 import { fileToCompressedDataUrl } from '../services/contentStore';
+import RichTextBlock from '../components/RichTextBlock';
+import { sectionsToText, textToSections } from '../services/richText';
 
 const inp = "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] outline-none focus:border-accent focus:ring-2 focus:ring-accentLight/30 transition";
 const lbl = "mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-primary";
 type LField = 'vi' | 'en';
-
-/* ---------------- one body-part card (Part 01..04) with VI/EN tabs + formatting toolbar ---------------- */
-function PartCard({ n, note, section, onChange, hint }: {
-  n: string; note: string; section: ArticleSection;
-  onChange: (s: ArticleSection) => void; hint: string;
-}) {
-  const { lang } = useApp();
-  const [tab, setTab] = useState<LField>('vi');
-  const taRef = useRef<HTMLTextAreaElement>(null);
-  const bodyText = (section.body || []).map((p) => p[tab]).join('\n\n');
-
-  const apply = (fn: (text: string, s: number, e: number) => string) => {
-    const ta = taRef.current; if (!ta) return;
-    const s = ta.selectionStart ?? ta.value.length;
-    const e = ta.selectionEnd ?? s;
-    const next = fn(ta.value, s, e);
-    setBodyText(next);
-    window.requestAnimationFrame(() => { ta.focus(); });
-  };
-  const setBodyText = (text: string) => {
-    const paras = text.split(/\n\n+/).filter((x) => x.trim().length > 0 || text.trim().length === 0);
-    onChange({
-      ...section,
-      body: text.trim() === '' ? [] : paras.map((para, i) => ({
-        vi: tab === 'vi' ? para : (section.body[i]?.vi || ''),
-        en: tab === 'en' ? para : (section.body[i]?.en || ''),
-      })),
-    });
-  };
-  const toolBtn = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-beige px-2.5 py-1.5 text-[12px] font-semibold text-primary hover:border-accent hover:bg-white transition-colors";
-
-  return (
-    <section className="rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-primary">{note}</p>
-          <div className="mt-1 flex items-baseline gap-2.5">
-            <span className="text-primary tabular text-[15px] font-bold">{n}</span>
-            <input value={section.heading[tab]} placeholder={lang === 'vi' ? 'Tiêu đề mục…' : 'Section heading…'}
-              onChange={(e) => onChange({ ...section, heading: { ...section.heading, [tab]: e.target.value } })}
-              className="font-serif text-[20px] font-bold text-primaryDark bg-transparent outline-none border-b border-transparent focus:border-sage/70 w-[320px] max-w-full placeholder:text-meta/50" />
-          </div>
-        </div>
-        <div className="flex rounded-full border border-line bg-beige p-0.5 text-[12px] font-bold" role="tablist" aria-label="Ngôn ngữ phần nội dung">
-          {(['vi', 'en'] as LField[]).map((l) => (
-            <button key={l} role="tab" aria-selected={tab === l} onClick={() => setTab(l)}
-              className={`px-3.5 py-1.5 rounded-full uppercase transition-colors ${tab === l ? 'bg-primary text-white' : 'text-meta hover:text-primary'}`}>{l}</button>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-white px-2.5 py-2">
-        <span className="text-[10.5px] font-bold uppercase tracking-wider text-meta mr-1">{lang === 'vi' ? 'Định dạng:' : 'Format:'}</span>
-        <button type="button" className={toolBtn} title={lang === 'vi' ? 'In đậm phần đang chọn' : 'Bold the selection'}
-          onClick={() => apply((text, s, e) => text.slice(0, s) + '**' + (text.slice(s, e) || (lang === 'vi' ? 'chữ đậm' : 'bold text')) + '**' + text.slice(e))}>
-          <Bold size={13} /> {lang === 'vi' ? 'Đậm' : 'Bold'}
-        </button>
-        <button type="button" className={toolBtn} title={lang === 'vi' ? 'Chèn đoạn mới tại con trỏ' : 'Insert a new paragraph at the cursor'}
-          onClick={() => apply((text, s, e) => text.slice(0, s) + '\n\n' + text.slice(e))}>
-          <Pilcrow size={13} /> {lang === 'vi' ? 'Đoạn mới' : 'New paragraph'}
-        </button>
-        <button type="button" className={toolBtn} title={lang === 'vi' ? 'Xuống dòng trong cùng đoạn' : 'Line break within the paragraph'}
-          onClick={() => apply((text, s, e) => text.slice(0, s) + '\n' + text.slice(e))}>
-          <CornerDownLeft size={13} /> {lang === 'vi' ? 'Xuống dòng' : 'Line break'}
-        </button>
-        <button type="button" className={toolBtn} title={lang === 'vi' ? 'Thêm dấu chấm đầu dòng cho các dòng đang chọn' : 'Bullet the selected lines'}
-          onClick={() => apply((text, s, e) => {
-            const sel = text.slice(s, e) || text.slice(text.lastIndexOf('\n', s - 1) + 1, text.indexOf('\n', e) === -1 ? text.length : text.indexOf('\n', e));
-            const bulleted = sel.split('\n').map((l) => l.trim() ? '• ' + l.replace(/^•\s*/, '') : l).join('\n');
-            return text.slice(0, s) + bulleted + text.slice(e);
-          })}>
-          <ListPlus size={13} /> {lang === 'vi' ? 'Danh sách' : 'List'}
-        </button>
-        <span className="ml-auto hidden md:inline text-[11px] text-meta italic">{hint}</span>
-      </div>
-
-      <textarea ref={taRef} rows={9} value={bodyText} placeholder={tab === 'vi' ? 'Viết nội dung…' : 'Write content…'}
-        onChange={(e) => setBodyText(e.target.value)}
-        className={inp + ' mt-3 leading-relaxed resize-y min-h-[180px]'} />
-      <div className="mt-2 flex items-center justify-between text-[11.5px] text-meta">
-        <span>{bodyText.trim().split(/\s+/).filter(Boolean).length} {lang === 'vi' ? 'từ' : 'words'} · {lang === 'vi' ? 'Hai dòng trống = đoạn mới · **chữ** = in đậm' : 'Blank line = new paragraph · **text** = bold'}</span>
-        <span className="tabular">{bodyText.length} ký tự</span>
-      </div>
-    </section>
-  );
-}
 
 /* ---------------- CMS-style full-page article editor ---------------- */
 export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
@@ -128,12 +44,17 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
     [g[i], g[j]] = [g[j], g[i]]; set({ gallery: g });
   };
 
-  const sectionNotes: ('part1note' | 'part2note' | 'part3note' | 'part4note')[] = ['part1note', 'part2note', 'part3note', 'part4note'];
-  const sections: ArticleSection[] = Array.from({ length: 4 }, (_, i) => draft.articleSections?.[i] || {
-    heading: { vi: '', en: '' }, body: [],
-  });
-  const setSection = (i: number, s: ArticleSection) => {
-    const next = [...sections]; next[i] = s; set({ articleSections: next });
+  const [contentLang, setContentLang] = useState<LField>('vi');
+  const combinedText = sectionsToText(draft.articleSections || [], contentLang);
+  const setCombinedText = (text: string) => {
+    const prev = draft.articleSections || [];
+    set({
+      articleSections: textToSections(
+        contentLang === 'vi' ? text : sectionsToText(prev, 'vi'),
+        contentLang === 'en' ? text : sectionsToText(prev, 'en'),
+        prev,
+      ),
+    });
   };
 
   const cardTitle = "font-serif text-[19px] font-bold text-primary";
@@ -214,11 +135,26 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
           </section>
 
           {/* 4 body parts */}
-          {sections.map((s, i) => (
-            <PartCard key={i} n={String(i + 1).padStart(2, '0')} note={t(lang, sectionNotes[i])}
-              section={s} onChange={(v) => setSection(i, v)}
-              hint={lang === 'vi' ? 'Chọn chữ → bấm “Đậm” để in đậm' : 'Select text → Bold'} />
-          ))}
+          {/* Single flowing content block (splits into sections on save by H2 headings) */}
+          <section className="rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className={cardTitle}>{lang === 'vi' ? 'Nội dung bài viết — một khối duy nhất' : 'Article content — one single block'}</h3>
+                <p className="mt-1 text-[12.5px] text-meta max-w-xl">{lang === 'vi'
+                  ? 'Viết liền mạch, không cần chia phần. Bôi chọn chữ để Đậm/Nghiêng; biến một dòng thành H2/H3 để thành tiêu đề mục khi đăng; chèn ảnh ngay giữa bài bằng nút “Chèn ảnh”.'
+                  : 'Write freely in one flow — no need to split into parts. Select text for Bold/Italic, turn a line into H2/H3 for published headings, insert photos inline.'}</p>
+              </div>
+              <div className="flex rounded-full border border-line bg-beige p-0.5 text-[12px] font-bold" role="tablist" aria-label="Ngôn ngữ nội dung">
+                {(['vi', 'en'] as LField[]).map((l) => (
+                  <button key={l} role="tab" aria-selected={contentLang === l} onClick={() => setContentLang(l)}
+                    className={`px-3.5 py-1.5 rounded-full uppercase transition-colors ${contentLang === l ? 'bg-primary text-white' : 'text-meta hover:text-primaryDark'}`}>{l}</button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-4">
+              <RichTextBlock value={combinedText} onChange={setCombinedText} rows={16} />
+            </div>
+          </section>
 
           {/* Gallery grid */}
           <section className="rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card">

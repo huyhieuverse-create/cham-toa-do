@@ -8,12 +8,36 @@ import { Badges, BookmarkBtn, ArticleCard } from '../components/Hero';
 import type { Article, LocalizedText } from '../types';
 
 function renderRich(text: string) {
-  return text.split(/\*\*(.+?)\*\*/g).map((seg, i) => (i % 2 === 1 ? <strong key={i}>{seg}</strong> : seg));
+  return text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g).map((seg, i) => {
+    if (seg.startsWith('**') && seg.endsWith('**')) return <strong key={i}>{seg.slice(2, -2)}</strong>;
+    if (seg.startsWith('*') && seg.endsWith('*') && seg.length > 2) return <em key={i}>{seg.slice(1, -1)}</em>;
+    return seg;
+  });
 }
 function Paragraphs({ text }: { text: string }) {
-  return <>{text.split(/\n\s*\n/).filter(Boolean).map((p, i) => (
-    <p key={i}>{p.split('\n').map((line, li) => (<span key={li}>{li > 0 && <br />}{renderRich(line)}</span>))}</p>
-  ))}</>;
+  return <>{text.split(/\n\s*\n/).filter(Boolean).map((p, i) => {
+    const t = p.trim();
+    const img = t.match(/^!\[([^\]]*)\]\((.+)\)$/s);
+    if (img) {
+      return (
+        <figure key={i} className="!my-7">
+          <SafeImage src={img[2].trim()} alt={img[1].trim()} className="w-full max-h-[520px] object-cover rounded-3xl border border-line" />
+          {img[1].trim() && <figcaption className="mt-2.5 text-center text-[12.5px] italic text-meta">{img[1].trim()}</figcaption>}
+        </figure>
+      );
+    }
+    const lines = t.split('\n');
+    const first = lines[0].trim();
+    if (/^###\s+/.test(first)) {
+      return (
+        <div key={i}>
+          <h3 className="font-serif !text-[20px] !font-bold !text-primaryDark mt-7 mb-2.5">{renderRich(first.replace(/^###\s+/, ''))}</h3>
+          {lines.slice(1).length > 0 && <p>{lines.slice(1).map((line, li) => (<span key={li}>{li > 0 && <br />}{renderRich(line)}</span>))}</p>}
+        </div>
+      );
+    }
+    return <p key={i}>{lines.map((line, li) => (<span key={li}>{li > 0 && <br />}{renderRich(line)}</span>))}</p>;
+  })}</>;
 }
 function BodyParas({ paras }: { paras: LocalizedText[] }) {
   const { lang } = useApp();
