@@ -27,9 +27,11 @@ function Shell() {
   const timer = useRef<number | undefined>(undefined);
   const isHomeLanding = useRef(location.pathname === '/');
 
+  // Always start a new page at the top — e.g. clicking a recommended
+  // article at the bottom of the current article jumps to the new
+  // article's header instead of staying mid-scroll.
   useEffect(() => {
-    if (location.pathname !== '/') return;
-    // don't fight the explore scroll handling
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
   }, [location.pathname]);
 
   const handleNavigate = useCallback((s: NavSignal) => {
