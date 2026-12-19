@@ -144,7 +144,7 @@ export function Hero({ showcase, highlights, onExplore }: { showcase: Article[];
       {stripItems.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
           className="mt-6 sm:mt-8 w-full">
-          <div className="ctd-marquee py-10 sm:py-12" aria-label={lang === 'vi' ? 'Dải ảnh điểm đến văn hoá Hà Nội' : 'Hanoi cultural destinations photo strip'}>
+          <div className="ctd-marquee no-scrollbar py-10 sm:py-12" aria-label={lang === 'vi' ? 'Dải ảnh điểm đến văn hoá Hà Nội' : 'Hanoi cultural destinations photo strip'}>
             <div className="ctd-marquee-track">
               {track.map((a, idx) => (
                 <Link key={`${a.id}-${idx}`} to={`/bai-viet/${a.slug}`}

@@ -22,6 +22,7 @@ body {
   font-family: "Be Vietnam Pro", "Plus Jakarta Sans", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: clip;
 }
 ::selection { background: #1F6B12; color: #F5F8EC; }
 
@@ -59,7 +60,13 @@ body {
   from { transform: translateX(-50%); }
   to { transform: translateX(0%); }
 }
-.ctd-marquee { overflow-x: clip; overflow-y: visible; }
+.ctd-marquee {
+  overflow-x: clip;
+  overflow-y: visible;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.ctd-marquee::-webkit-scrollbar { display: none; }
 .ctd-marquee-track {
   display: flex;
   align-items: center;
@@ -75,6 +82,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-  .ctd-marquee { overflow-x: auto; }
+  .ctd-marquee {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .ctd-marquee::-webkit-scrollbar { display: none; }
   .ctd-marquee-track { animation: none; }
 }
