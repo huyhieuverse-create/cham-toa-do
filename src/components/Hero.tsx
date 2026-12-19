@@ -112,7 +112,16 @@ export function Hero({ showcase, highlights, onExplore }: { showcase: Article[];
   const S = store.settings;
   const stripItems = showcase.length ? showcase : highlights;
   const track = [...stripItems, ...stripItems];
-  const tilts = ['-rotate-1', 'rotate-1', 'rotate-0', '-rotate-1', 'rotate-1', 'rotate-0', '-rotate-1', 'rotate-1'];
+  const polaroidPoses = [
+    '-rotate-[5deg] translate-y-4 z-10',
+    'rotate-[2deg] -translate-y-4 z-20',
+    'rotate-[4deg] translate-y-3 z-10',
+    '-rotate-[2deg] -translate-y-3 z-30',
+    'rotate-[6deg] translate-y-6 z-20',
+    'rotate-[3deg] -translate-y-4 z-30',
+    '-rotate-[5deg] translate-y-4 z-20',
+    'rotate-[6deg] translate-y-1 z-10',
+  ];
 
   return (
     <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-8 sm:pt-12 pb-10 border-b border-line">
@@ -132,21 +141,18 @@ export function Hero({ showcase, highlights, onExplore }: { showcase: Article[];
 
       {stripItems.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
-          className="mt-10 -mx-4 sm:-mx-6 px-4 sm:px-6">
-          <div className="ctd-marquee py-4" aria-label={lang === 'vi' ? 'Dải ảnh điểm đến văn hoá Hà Nội' : 'Hanoi cultural destinations photo strip'}>
-            <div className="ctd-marquee-track gap-4 sm:gap-5 pr-4 sm:pr-5">
+          className="relative left-1/2 mt-6 sm:mt-8 w-screen -translate-x-1/2 overflow-x-clip">
+          <div className="ctd-marquee py-10 sm:py-12" aria-label={lang === 'vi' ? 'Dải ảnh điểm đến văn hoá Hà Nội' : 'Hanoi cultural destinations photo strip'}>
+            <div className="ctd-marquee-track">
               {track.map((a, idx) => (
                 <Link key={`${a.id}-${idx}`} to={`/bai-viet/${a.slug}`}
-                  className={`group w-[240px] sm:w-[276px] shrink-0 rounded-2xl bg-white p-2.5 pb-3.5 border border-line shadow-card hover:shadow-lift transition-all duration-300 ${tilts[idx % tilts.length]} hover:rotate-0 hover:-translate-y-1`}>
-                  <div className="img-zoom relative rounded-xl overflow-hidden border border-line/70">
-                    <SafeImage src={a.heroImage} alt={loc(lang, a.title)} ratioClass="aspect-[4/3]" className="w-full h-full object-cover" />
-                    <span className="absolute left-2.5 top-2.5 rounded-md bg-beige/95 border border-line px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primaryDark">
-                      {CATEGORY_LABELS[a.category]?.[lang]}
-                    </span>
+                  className={`group relative w-[220px] sm:w-[258px] shrink-0 -ml-6 sm:-ml-8 rounded-[6px] bg-white p-2.5 sm:p-3 pb-4 sm:pb-5 border border-[#D9E5C4] shadow-[0_10px_28px_rgba(13,81,7,0.13)] transition-all duration-300 ease-out ${polaroidPoses[idx % polaroidPoses.length]} hover:z-40 focus-visible:z-40 hover:rotate-0 hover:-translate-y-3 hover:scale-[1.04] hover:shadow-[0_18px_38px_rgba(13,81,7,0.22)]`}>
+                  <div className="img-zoom rounded-[3px] overflow-hidden border border-[#E5ECD9] bg-beige2">
+                    <SafeImage src={a.heroImage} alt={loc(lang, a.title)} ratioClass="aspect-[1/1.02]" className="w-full h-full object-cover" />
                   </div>
-                  <div className="mt-2.5 px-1">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-meta truncate">{a.district} · {displayDates(a.dates, lang)}</p>
-                    <h2 className="mt-1 font-serif text-[15px] leading-snug font-bold text-ink line-clamp-2"><span className="link-underline">{loc(lang, a.title)}</span></h2>
+                  <div className="mt-2.5 px-0.5 text-center">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary truncate">{CATEGORY_LABELS[a.category]?.[lang]} · {a.district}</p>
+                    <h2 className="mt-1 font-serif text-[13.5px] sm:text-[14.5px] leading-snug font-bold text-ink truncate">{loc(lang, a.title)}</h2>
                   </div>
                 </Link>
               ))}

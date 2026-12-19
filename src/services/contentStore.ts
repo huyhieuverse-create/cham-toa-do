@@ -154,6 +154,26 @@ function migrateStore(p: StoreData): StoreData {
     }
   }
 
+  // Clean legacy " — " separators inside original seeded article titles/excerpts
+  const LEGACY_SEED_SLUGS = new Set([
+    'bao-tang-ha-noi', 'bao-tang-ho-chi-minh', 'bao-tang-my-thuat-viet-nam',
+    'vcca-tri-en-lam-nghe-thuat', 'tour-dem-van-mieu', 'bao-tang-lich-su-quoc-gia',
+    'bao-tang-dan-toc-hoc', 'nha-tu-hoa-lo', 'trung-tam-22-hang-buom',
+    'manzi-art-space', 'complex-01', 'workshop-gom-tay-ho', 'bao-tang-phu-nu',
+    'workshop-tranh-hang-trong', 'trien-lam-heritage-space', 'bao-tang-lich-su-quan-su',
+    'khong-gian-checkpoint',
+  ]);
+  const cleanDash = (s: string) => s.replace(/\s*—\s*/g, ', ');
+  p.articles = p.articles.map((a) => {
+    if (!LEGACY_SEED_SLUGS.has(a.slug)) return a;
+    if (!String(a.title?.vi || '').includes('—') && !String(a.title?.en || '').includes('—') && !String(a.excerpt?.vi || '').includes('—') && !String(a.excerpt?.en || '').includes('—')) return a;
+    return {
+      ...a,
+      title: { vi: cleanDash(a.title.vi), en: cleanDash(a.title.en) },
+      excerpt: { vi: cleanDash(a.excerpt.vi), en: cleanDash(a.excerpt.en) },
+    };
+  });
+
   p.version = 4;
   return p;
 }

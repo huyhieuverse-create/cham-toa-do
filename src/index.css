@@ -54,16 +54,18 @@ body {
 .article-body p { line-height: 1.85; color: #1F291F; margin-bottom: 1.1rem; font-size: 1.029rem; }
 .article-body strong { color: #1F6B12; font-weight: 600; }
 
-/* hero photo strip marquee */
+/* hero photo strip marquee (left-to-right overlapping Polaroid ribbon) */
 @keyframes ctd-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0%); }
 }
-.ctd-marquee { overflow: hidden; }
+.ctd-marquee { overflow-x: clip; overflow-y: visible; }
 .ctd-marquee-track {
   display: flex;
+  align-items: center;
   width: max-content;
-  animation: ctd-marquee 42s linear infinite;
+  will-change: transform;
+  animation: ctd-marquee 48s linear infinite;
 }
 .ctd-marquee:hover .ctd-marquee-track,
 .ctd-marquee:focus-within .ctd-marquee-track {
