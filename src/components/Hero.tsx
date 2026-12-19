@@ -124,24 +124,26 @@ export function Hero({ showcase, highlights, onExplore }: { showcase: Article[];
   ];
 
   return (
-    <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-8 sm:pt-12 pb-10 border-b border-line">
-      <div className="max-w-4xl">
-        <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-accent">{lang === 'vi' ? 'Cẩm nang số du lịch văn hoá Hà Nội' : 'Digital cultural tourism handbook for Hanoi'}</p>
-        <h1 className="mt-3 font-brand uppercase text-[30px] leading-[1.16] sm:text-[44px] font-normal text-primaryDark">{stext(S, lang, 'heroHeadline', 'heroHeadline')}</h1>
-        <p className="mt-3 text-[15px] sm:text-[17px] leading-relaxed text-meta max-w-2xl">{stext(S, lang, 'heroSubtitle', 'heroSubtitle')}</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button onClick={() => onExplore('ongoing')} className="inline-flex items-center gap-2 bg-primary text-white rounded-full px-6 py-3 text-[14px] font-semibold hover:bg-primaryDark transition-colors shadow-card">
-            <Sparkles size={17} /> {stext(S, lang, 'ctaExplore', 'ctaExplore')}
-          </button>
-          <button onClick={() => onExplore('museum')} className="inline-flex items-center gap-2 bg-white border border-primary/30 text-primary rounded-full px-6 py-3 text-[14px] font-semibold hover:border-accent hover:text-accent transition-colors">
-            {stext(S, lang, 'ctaDirectory', 'ctaDirectory')} <ArrowUpRight size={17} />
-          </button>
+    <section className="pt-8 sm:pt-12 pb-10 border-b border-line overflow-x-clip">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="max-w-4xl">
+          <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-accent">{lang === 'vi' ? 'Cẩm nang số du lịch văn hoá Hà Nội' : 'Digital cultural tourism handbook for Hanoi'}</p>
+          <h1 className="mt-3 font-brand uppercase text-[30px] leading-[1.16] sm:text-[44px] font-normal text-primaryDark">{stext(S, lang, 'heroHeadline', 'heroHeadline')}</h1>
+          <p className="mt-3 text-[15px] sm:text-[17px] leading-relaxed text-meta max-w-2xl">{stext(S, lang, 'heroSubtitle', 'heroSubtitle')}</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button onClick={() => onExplore('ongoing')} className="inline-flex items-center gap-2 bg-primary text-white rounded-full px-6 py-3 text-[14px] font-semibold hover:bg-primaryDark transition-colors shadow-card">
+              <Sparkles size={17} /> {stext(S, lang, 'ctaExplore', 'ctaExplore')}
+            </button>
+            <button onClick={() => onExplore('museum')} className="inline-flex items-center gap-2 bg-white border border-primary/30 text-primary rounded-full px-6 py-3 text-[14px] font-semibold hover:border-accent hover:text-accent transition-colors">
+              {stext(S, lang, 'ctaDirectory', 'ctaDirectory')} <ArrowUpRight size={17} />
+            </button>
+          </div>
         </div>
       </div>
 
       {stripItems.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
-          className="relative left-1/2 mt-6 sm:mt-8 w-screen -translate-x-1/2 overflow-x-clip">
+          className="mt-6 sm:mt-8 w-full">
           <div className="ctd-marquee py-10 sm:py-12" aria-label={lang === 'vi' ? 'Dải ảnh điểm đến văn hoá Hà Nội' : 'Hanoi cultural destinations photo strip'}>
             <div className="ctd-marquee-track">
               {track.map((a, idx) => (
@@ -162,34 +164,36 @@ export function Hero({ showcase, highlights, onExplore }: { showcase: Article[];
       )}
 
       {highlights.length > 0 && (
-        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }}
-          className="mt-6 rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <div>
-              <h2 className="font-serif text-[20px] font-bold text-primary">{stext(S, lang, 'weekTitle', 'weekTitle')}</h2>
-              <p className="mt-0.5 text-[12px] text-meta italic">{stext(S, lang, 'weekSub', 'weekSub')}</p>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }}
+            className="mt-6 rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-[20px] font-bold text-primary">{stext(S, lang, 'weekTitle', 'weekTitle')}</h2>
+                <p className="mt-0.5 text-[12px] text-meta italic">{stext(S, lang, 'weekSub', 'weekSub')}</p>
+              </div>
+              <button onClick={() => onExplore('ongoing')} className="inline-flex items-center gap-1.5 text-[12.5px] font-bold uppercase tracking-wider text-primary hover:text-accent transition-colors">
+                {stext(S, lang, 'ctaExplore', 'ctaExplore')} <ArrowRight size={15} />
+              </button>
             </div>
-            <button onClick={() => onExplore('ongoing')} className="inline-flex items-center gap-1.5 text-[12.5px] font-bold uppercase tracking-wider text-primary hover:text-accent transition-colors">
-              {stext(S, lang, 'ctaExplore', 'ctaExplore')} <ArrowRight size={15} />
-            </button>
-          </div>
-          <ul className="mt-4 grid md:grid-cols-3 gap-4 sm:gap-5">
-            {highlights.slice(0, 3).map((a) => (
-              <li key={a.id}>
-                <Link to={`/bai-viet/${a.slug}`} className="group flex gap-3.5 rounded-2xl border border-line/80 bg-beige/55 p-3 hover:border-sage hover:bg-beige transition-colors h-full">
-                  <div className="img-zoom w-[92px] h-[72px] shrink-0 rounded-xl overflow-hidden border border-line">
-                    <SafeImage src={a.heroImage} alt="" className="w-full h-full object-cover" ratioClass="aspect-[4/3]" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent truncate">{CATEGORY_LABELS[a.category]?.[lang]} · {a.district}</p>
-                    <h3 className="mt-1 font-serif text-[15px] leading-snug font-bold text-ink line-clamp-2"><span className="link-underline">{loc(lang, a.title)}</span></h3>
-                    <p className="mt-1 text-[11.5px] text-meta truncate">{displayDates(a.dates, lang)}</p>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </motion.div>
+            <ul className="mt-4 grid md:grid-cols-3 gap-4 sm:gap-5">
+              {highlights.slice(0, 3).map((a) => (
+                <li key={a.id}>
+                  <Link to={`/bai-viet/${a.slug}`} className="group flex gap-3.5 rounded-2xl border border-line/80 bg-beige/55 p-3 hover:border-sage hover:bg-beige transition-colors h-full">
+                    <div className="img-zoom w-[92px] h-[72px] shrink-0 rounded-xl overflow-hidden border border-line">
+                      <SafeImage src={a.heroImage} alt="" className="w-full h-full object-cover" ratioClass="aspect-[4/3]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent truncate">{CATEGORY_LABELS[a.category]?.[lang]} · {a.district}</p>
+                      <h3 className="mt-1 font-serif text-[15px] leading-snug font-bold text-ink line-clamp-2"><span className="link-underline">{loc(lang, a.title)}</span></h3>
+                      <p className="mt-1 text-[11.5px] text-meta truncate">{displayDates(a.dates, lang)}</p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        </div>
       )}
     </section>
   );
