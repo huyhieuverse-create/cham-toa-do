@@ -11,7 +11,7 @@ export const defaultFilters: Filters = { query: '', category: '', time: '', dist
 
 export const CATEGORIES: CategoryKey[] = ['bao-tang', 'trien-lam-workshop', 'su-kien-van-hoa', 'khac'];
 export const TIMES: TimeStatusKey[] = ['dang-dien-ra', 'sap-dien-ra', 'mo-quanh-nam'];
-export const DISTRICTS = ['Ba Đình', 'Hoàn Kiếm', 'Đống Đa', 'Cầu Giấy', 'Tây Hồ', 'Nam Từ Liêm', 'Hai Bà Trưng', 'Thanh Xuân'];
+export const DISTRICTS = ['Ba Đình', 'Hoàn Kiếm', 'Đống Đa', 'Cầu Giấy', 'Tây Hồ', 'Nam Từ Liêm', 'Hai Bà Trưng', 'Thanh Xuân', 'Đông Anh', 'Sơn Tây'];
 export const COSTS: CostTypeKey[] = ['mien-phi', 'co-ban-ve'];
 
 function ChipRow({ label, options, value, onChange, allLabel, translate }: { label: string; options: string[]; value: string; onChange: (v: string) => void; allLabel: string; translate?: (v: string) => string }) {
@@ -39,8 +39,8 @@ export default function FilterBar({ filters, onChange, count }: { filters: Filte
 
   const densityBtn = (d: Density, label: string, Icon: typeof List) => (
     <button onClick={() => set({ density: d })} aria-pressed={filters.density === d} aria-label={label} title={label}
-      className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-[12px] font-bold transition-colors ${filters.density === d ? 'bg-primaryAccessible text-white' : 'text-meta hover:text-primaryDark'}`}>
-      <Icon size={15} /><span className="hidden md:inline">{label}</span>
+      className={`inline-flex items-center justify-center px-3 py-2 text-[12px] font-bold transition-colors ${filters.density === d ? 'bg-primaryAccessible text-white' : 'text-meta hover:text-primaryDark'}`}>
+      <Icon size={15} />
     </button>
   );
 
@@ -76,12 +76,15 @@ export default function FilterBar({ filters, onChange, count }: { filters: Filte
 
           <label className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-primaryDark shrink-0">
             <ArrowUpDown size={13} /> {t(lang, 'sort')}
-            <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as SortKey })} aria-label={t(lang, 'sort')}
-              className="rounded-full border border-line bg-white px-2.5 py-2 text-[12.5px] font-semibold normal-case tracking-normal text-ink outline-none focus:border-primary">
-              <option value="newest">{t(lang, 'newest')}</option>
-              <option value="popular">{t(lang, 'popular')}</option>
-              <option value="ending">{t(lang, 'endingSoon')}</option>
-            </select>
+            <div className="relative inline-flex items-center">
+              <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as SortKey })} aria-label={t(lang, 'sort')}
+                className="appearance-none rounded-full border border-line bg-white pl-3.5 pr-8 py-2 text-[12.5px] font-semibold normal-case tracking-normal text-ink outline-none focus:border-primary cursor-pointer">
+                <option value="newest">{t(lang, 'newest')}</option>
+                <option value="popular">{t(lang, 'popular')}</option>
+                <option value="ending">{t(lang, 'endingSoon')}</option>
+              </select>
+              <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-primaryDark" />
+            </div>
           </label>
 
           <div className="flex items-center rounded-full border border-line bg-white overflow-hidden shrink-0" role="group" aria-label="Mật độ hiển thị / Density">
@@ -117,12 +120,15 @@ export default function FilterBar({ filters, onChange, count }: { filters: Filte
             </div>
             <label className="md:hidden inline-flex items-center gap-1 ml-auto shrink-0 text-[11px] font-bold uppercase text-primaryDark">
               <ArrowUpDown size={12} />
-              <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as SortKey })} aria-label={t(lang, 'sort')}
-                className="rounded-full border border-line bg-white px-2 py-1.5 text-[12px] font-semibold normal-case text-ink outline-none">
-                <option value="newest">{t(lang, 'newest')}</option>
-                <option value="popular">{t(lang, 'popular')}</option>
-                <option value="ending">{t(lang, 'endingSoon')}</option>
-              </select>
+              <div className="relative inline-flex items-center">
+                <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as SortKey })} aria-label={t(lang, 'sort')}
+                  className="appearance-none rounded-full border border-line bg-white pl-3 pr-7 py-1.5 text-[12px] font-semibold normal-case text-ink outline-none cursor-pointer">
+                  <option value="newest">{t(lang, 'newest')}</option>
+                  <option value="popular">{t(lang, 'popular')}</option>
+                  <option value="ending">{t(lang, 'endingSoon')}</option>
+                </select>
+                <ChevronDown size={13} className="pointer-events-none absolute right-2 text-primaryDark" />
+              </div>
             </label>
           </div>
         )}

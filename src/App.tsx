@@ -12,7 +12,7 @@ import Home from './pages/Home';
 import ArticleDetail from './pages/ArticleDetail';
 import PhotoGalleryPage from './pages/PhotoGalleryPage';
 import Admin from './pages/Admin';
-import type { ExploreSignal } from './types';
+import type { ActiveTab, ExploreSignal } from './types';
 import type { NavSignal } from './components/Header';
 
 function Shell() {
@@ -20,6 +20,7 @@ function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [explore, setExplore] = useState<ExploreSignal | null>(null);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [preloaded, setPreloaded] = useState(() => {
     try { return sessionStorage.getItem('chamtoado.preloaded') === '1'; } catch { return false; }
   });
@@ -49,10 +50,10 @@ function Shell() {
     <div className="min-h-screen flex flex-col bg-beige">
       {!preloaded && isHomeLanding.current && <Preloader onDone={handlePreloadDone} />}
       <AnnouncementBar />
-      <Header onNavigate={handleNavigate} />
+      <Header onNavigate={handleNavigate} activeTab={activeTab} />
       <div className="flex-1">
         <Routes>
-          <Route path="/" element={<Home explore={explore} />} />
+          <Route path="/" element={<Home explore={explore} onActiveTabChange={setActiveTab} />} />
           <Route path="/bai-viet/:slug" element={<ArticleDetail />} />
           <Route path="/bo-anh" element={<PhotoGalleryPage />} />
           <Route path="/admin" element={<Admin />} />

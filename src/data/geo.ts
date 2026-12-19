@@ -18,6 +18,16 @@ export const ARTICLE_COORDS: Record<string, [number, number]> = {
   'bao-tang-lich-su-quan-su': [21.033, 105.839],
   'hoi-nghi-am-nhac-pho-co': [21.0285, 105.8525],
   'khong-gian-checkpoint': [21.0335, 105.855],
+  'wishmas-market-2026': [21.0803, 105.7966],
+  'japanese-film-fest-2026': [21.0167, 105.8154],
+  'sac-hoa-da-quy-tay-nguyen': [21.0531, 105.4754],
+  'countdown-ha-noi-2027': [21.0318, 105.8522],
+  'cho-phien-vung-cao-2027': [21.0531, 105.4754],
+  'golden-disc-awards-41': [21.0972, 105.8576],
+  'color-fiesta-18': [21.0972, 105.8576],
+  'nhung-thanh-pho-mo-mang-2026': [21.0972, 105.8576],
+  'cho-hoa-xuan-phu-thuong-2027': [21.0885, 105.8108],
+  'trai-nghiem-dem-den-ngoc-son': [21.0307, 105.8524],
 };
 
 export const DISTRICT_CENTROIDS: Record<string, [number, number]> = {
@@ -29,6 +39,8 @@ export const DISTRICT_CENTROIDS: Record<string, [number, number]> = {
   'Nam Từ Liêm': [21.015, 105.775],
   'Hai Bà Trưng': [21.012, 105.848],
   'Thanh Xuân': [21.0, 105.805],
+  'Đông Anh': [21.1378, 105.8473],
+  'Sơn Tây': [21.1382, 105.505],
 };
 
 export function coordsFor(a: { slug: string; district: string; lat?: number | null; lng?: number | null }): [number, number] {

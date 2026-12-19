@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LayoutGrid, Map as MapIcon, SearchX } from 'lucide-react';
+import { ArrowRight, BookOpen, Camera, LayoutGrid, Map as MapIcon, MessageSquareHeart, SearchX } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { t, CATEGORY_LABELS, COST_LABELS, TIME_LABELS, displayDates, loc } from '../i18n';
-import type { ExploreSignal, CategoryKey, TimeStatusKey, CostTypeKey } from '../types';
+import type { ActiveTab, ExploreSignal, CategoryKey } from '../types';
 import Hero, { ArticleCard } from '../components/Hero';
 import FilterBar, { CATEGORIES, COSTS, TIMES, defaultFilters, type Filters } from '../components/FilterBar';
-import { PhotoEssaysSection, FanpageFeed } from '../components/PhotoSections';
-import EventsCalendar from '../components/EventsCalendar';
+import { FanpageFeed } from '../components/PhotoSections';
 import MapView from '../components/MapView';
 import { SafeImage } from '../components/Logo';
 
@@ -22,8 +21,8 @@ function endScore(a: { endDate: string | null; dates: string; timeStatus: string
   return Number.MAX_SAFE_INTEGER / 4;
 }
 
-export default function Home({ explore }: { explore: ExploreSignal | null }) {
-  const { lang, store } = useApp();
+export default function Home({ explore, onActiveTabChange }: { explore: ExploreSignal | null; onActiveTabChange?: (tab: ActiveTab) => void }) {
+  const { lang, store, setEventOpen } = useApp();
   const location = useLocation();
   const [params] = useSearchParams();
   const [filters, setFilters] = useState<Filters>(() => ({
@@ -36,6 +35,12 @@ export default function Home({ explore }: { explore: ExploreSignal | null }) {
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const listingRef = useRef<HTMLElement>(null);
+  const khacListRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const tab: ActiveTab = (CATEGORIES as string[]).includes(filters.category) ? (filters.category as ActiveTab) : 'home';
+    onActiveTabChange?.(tab);
+  }, [filters.category, onActiveTabChange]);
 
   useEffect(() => { setVisible(filters.density === 'dense' ? 12 : filters.density === 'sparse' ? 6 : 9); }, [filters.query, filters.category, filters.time, filters.district, filters.cost, filters.density, filters.sort]);
 
@@ -67,23 +72,50 @@ export default function Home({ explore }: { explore: ExploreSignal | null }) {
   useEffect(() => {
     if (!explore) return;
     const scrollTo = (id: string) => window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
-    if (explore.kind === 'ongoing') { setFilters((f) => ({ ...f, category: '', time: 'dang-dien-ra', cost: '', district: '' })); scrollTo('dia-diem'); }
+    if (explore.kind === 'home') { setFilters((f) => ({ ...defaultFilters, sort: f.sort, density: f.density })); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (explore.kind === 'ongoing') { setFilters((f) => ({ ...f, category: '', time: 'dang-dien-ra', cost: '', district: '' })); scrollTo('dia-diem'); }
     else if (explore.kind === 'category' && explore.category) { setFilters((f) => ({ ...f, category: explore.category as string, time: '', cost: '', district: '' })); scrollTo('dia-diem'); }
     else if (explore.kind === 'district' && explore.district) { setFilters((f) => ({ ...f, district: explore.district as string, category: '', time: '', cost: '' })); scrollTo('dia-diem'); }
-    else if (explore.kind === 'events') { scrollTo('su-kien'); }
+    else if (explore.kind === 'events') { setFilters((f) => ({ ...f, category: 'su-kien-van-hoa', time: '', cost: '', district: '' })); scrollTo('dia-diem'); }
   }, [explore]);
 
-  const featured = store.articles.find((a) => a.featured) || store.articles[0];
+  // Balanced multi-category showcase strip so no single museum dominates the hero
+  const showcase = useMemo(() => {
+    const order: CategoryKey[] = ['su-kien-van-hoa', 'bao-tang', 'trien-lam-workshop', 'khac'];
+    const buckets = order.map((cat) => store.articles.filter((a) => a.category === cat).sort((x, y) => y.views - x.views));
+    const picked: typeof store.articles = [];
+    for (let round = 0; picked.length < 8; round++) {
+      let added = false;
+      for (const b of buckets) {
+        if (b[round] && picked.length < 8) { picked.push(b[round]); added = true; }
+      }
+      if (!added) break;
+    }
+    return picked;
+  }, [store]);
+
   const highlights = useMemo(() => {
     const weekIds = store.settings?.weekIds || [];
     if (weekIds.length) {
       const picked = weekIds.map((id) => store.articles.find((x) => x.id === id)).filter(Boolean) as typeof store.articles;
       if (picked.length) return picked.slice(0, 3);
     }
-    const pool = store.articles.filter((a) => a.id !== featured?.id);
-    const timely = pool.filter((a) => a.timeStatus === 'dang-dien-ra' || a.timeStatus === 'sap-dien-ra');
-    return [...timely.sort((x, y) => y.views - x.views), ...pool.filter((a) => !timely.includes(a)).sort((x, y) => y.views - x.views)].slice(0, 3);
-  }, [store, featured]);
+    const timely = store.articles.filter((a) => a.timeStatus === 'dang-dien-ra' || a.timeStatus === 'sap-dien-ra');
+    const rest = store.articles.filter((a) => !timely.includes(a));
+    // Ensure balanced variety across categories
+    const pool = [...timely.sort((x, y) => y.views - x.views), ...rest.sort((x, y) => y.views - x.views)];
+    const out: typeof store.articles = [];
+    const seenCat = new Set<string>();
+    for (const a of pool) {
+      if (out.length >= 3) break;
+      if (!seenCat.has(a.category)) { out.push(a); seenCat.add(a.category); }
+    }
+    for (const a of pool) {
+      if (out.length >= 3) break;
+      if (!out.includes(a)) out.push(a);
+    }
+    return out;
+  }, [store]);
 
   const results = useMemo(() => {
     const q = strip(filters.query.trim());
@@ -111,7 +143,7 @@ export default function Home({ explore }: { explore: ExploreSignal | null }) {
   return (
     <main>
       <div id="hero-scale" className="will-change-transform origin-top">
-        <Hero featured={featured} highlights={highlights} onExplore={(kind) => {
+        <Hero showcase={showcase} highlights={highlights} onExplore={(kind) => {
           if (kind === 'ongoing') setFilters((f) => ({ ...f, category: '', time: 'dang-dien-ra', cost: '', district: '' }));
           if (kind === 'museum') setFilters((f) => ({ ...f, category: 'bao-tang', time: '', cost: '', district: '' }));
           window.setTimeout(() => listingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
@@ -122,7 +154,9 @@ export default function Home({ explore }: { explore: ExploreSignal | null }) {
         <FilterBar filters={filters} onChange={setFilters} count={results.length} />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-brand text-[28px] leading-none text-primaryDark">{lang === 'vi' ? 'Địa điểm & sự kiện' : 'Places & events'}</h2>
+            <h2 className="font-brand text-[28px] leading-none text-primaryDark">
+              {filters.category ? CATEGORY_LABELS[filters.category as CategoryKey]?.[lang] : (lang === 'vi' ? 'Địa điểm & sự kiện' : 'Places & events')}
+            </h2>
             <div className="flex rounded-full border border-sage/70 bg-white p-1 shadow-card" role="group" aria-label={lang === 'vi' ? 'Chế độ xem' : 'View mode'}>
               <button onClick={() => setViewMode('grid')} aria-pressed={viewMode === 'grid'} className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-bold transition-colors ${viewMode === 'grid' ? 'bg-primaryAccessible text-white' : 'text-primaryDark hover:text-primary'}`}>
                 <LayoutGrid size={14} />{lang === 'vi' ? 'Lưới' : 'Grid'}
@@ -132,12 +166,79 @@ export default function Home({ explore }: { explore: ExploreSignal | null }) {
               </button>
             </div>
           </div>
-          {results.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-line bg-white py-16 px-6 text-center">
-              <SearchX size={40} className="mx-auto text-primary" />
-              <p className="mt-4 font-serif text-[20px] font-bold text-primary">{t(lang, 'noResult')}</p>
-              <button onClick={() => setFilters({ ...defaultFilters, density: filters.density, sort: filters.sort })} className="mt-5 rounded-full bg-primary text-white px-6 py-2.5 text-[13.5px] font-semibold hover:bg-accent transition-colors">{t(lang, 'reset')}</button>
+
+          {filters.category === 'khac' && (
+            <div className="mb-8 grid md:grid-cols-3 gap-4 sm:gap-5">
+              <Link to="/bo-anh" className="group rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card hover:shadow-lift hover:border-sage transition-all flex flex-col">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
+                  <Camera size={21} />
+                </span>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <h3 className="font-serif text-[18px] font-bold text-primaryDark">{lang === 'vi' ? 'Chuyện văn hoá / Bộ ảnh' : 'Cultural Stories / Photo Sets'}</h3>
+                  <span className="rounded-full bg-sage/25 border border-sage/60 px-2.5 py-0.5 text-[10.5px] font-bold text-primaryDark">
+                    {store.photoEssays.length > 0
+                      ? `${store.photoEssays.length} ${lang === 'vi' ? 'bộ ảnh' : 'sets'}`
+                      : (lang === 'vi' ? 'Đang tổng hợp, ra mắt sớm' : 'Coming soon')}
+                  </span>
+                </div>
+                <p className="mt-2 text-[13.5px] leading-relaxed text-meta flex-1">
+                  {lang === 'vi' ? 'Không gian lưu trữ các bộ ảnh và góc nhìn văn hoá Hà Nội do đội ngũ Chấm Toạ Độ thực hiện.' : 'Curated photo stories and cultural perspectives across Hanoi by Cham Toa Do.'}
+                </p>
+                <span className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
+                  {lang === 'vi' ? 'Mở kho bộ ảnh' : 'Open gallery'} <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+                </span>
+              </Link>
+
+              <button type="button" onClick={() => khacListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="group text-left rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card hover:shadow-lift hover:border-sage transition-all flex flex-col">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
+                  <BookOpen size={21} />
+                </span>
+                <h3 className="mt-4 font-serif text-[18px] font-bold text-primaryDark">{lang === 'vi' ? 'Cẩm nang' : 'City Guides'}</h3>
+                <p className="mt-2 text-[13.5px] leading-relaxed text-meta flex-1">
+                  {lang === 'vi' ? 'Tổng hợp không gian sáng tạo, điểm hẹn sách nghệ thuật và kinh nghiệm tham quan thực tế tại Thủ đô.' : 'Creative hubs, art bookshops and practical cultural tips around Hanoi.'}
+                </p>
+                <span className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
+                  {lang === 'vi' ? 'Xem danh sách bên dưới' : 'Browse guides below'} <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+                </span>
+              </button>
+
+              <button type="button" onClick={() => setEventOpen(true)}
+                className="group text-left rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card hover:shadow-lift hover:border-sage transition-all flex flex-col">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
+                  <MessageSquareHeart size={21} />
+                </span>
+                <h3 className="mt-4 font-serif text-[18px] font-bold text-primaryDark">{lang === 'vi' ? 'Review / Đánh giá' : 'Reviews & Notes'}</h3>
+                <p className="mt-2 text-[13.5px] leading-relaxed text-meta flex-1">
+                  {lang === 'vi' ? 'Góc chia sẻ trải nghiệm và đánh giá chân thực từ cộng đồng yêu văn hoá Hà Nội.' : 'Honest impressions and recommendations from the Hanoi cultural community.'}
+                </p>
+                <span className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
+                  {lang === 'vi' ? 'Đóng góp bài review' : 'Submit a review'} <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+                </span>
+              </button>
             </div>
+          )}
+
+          <div ref={khacListRef} className="scroll-mt-[150px]" />
+
+          {results.length === 0 ? (
+            filters.category === 'su-kien-van-hoa' ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sage/60 bg-white px-5 py-4">
+                <p className="text-[14px] text-meta">
+                  {lang === 'vi' ? 'Chưa có sự kiện văn hoá trùng với bộ lọc phụ này.' : 'No cultural events match these sub-filters.'}
+                </p>
+                <button onClick={() => setFilters({ ...defaultFilters, category: 'su-kien-van-hoa', density: filters.density, sort: filters.sort })}
+                  className="rounded-full bg-primaryAccessible text-white px-5 py-2 text-[13px] font-semibold hover:bg-primaryDark transition-colors">
+                  {lang === 'vi' ? 'Xem tất cả sự kiện văn hoá' : 'Show all cultural events'}
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-3xl border border-dashed border-line bg-white py-16 px-6 text-center">
+                <SearchX size={40} className="mx-auto text-primary" />
+                <p className="mt-4 font-serif text-[20px] font-bold text-primary">{t(lang, 'noResult')}</p>
+                <button onClick={() => setFilters({ ...defaultFilters, density: filters.density, sort: filters.sort })} className="mt-5 rounded-full bg-primary text-white px-6 py-2.5 text-[13.5px] font-semibold hover:bg-accent transition-colors">{t(lang, 'reset')}</button>
+              </div>
+            )
           ) : viewMode === 'map' ? (
             <div className="grid lg:grid-cols-2 gap-6 items-start">
               <div className="lg:sticky lg:top-[176px]">
@@ -189,9 +290,6 @@ export default function Home({ explore }: { explore: ExploreSignal | null }) {
         </div>
       </section>
 
-      <EventsCalendar filters={filters} onFiltersChange={setFilters} />
-
-      <PhotoEssaysSection limit={6} />
       <FanpageFeed />
     </main>
   );

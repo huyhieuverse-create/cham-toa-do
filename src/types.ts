@@ -106,8 +106,10 @@ export interface StoreData {
 }
 
 /** In-app navigation signal (header/footer → home listing or calendar). */
+export type ActiveTab = 'home' | 'bao-tang' | 'trien-lam-workshop' | 'su-kien-van-hoa' | 'khac' | 'bo-anh';
+
 export interface ExploreSignal {
-  kind: 'category' | 'events' | 'ongoing' | 'district' | 'photos';
+  kind: 'home' | 'category' | 'events' | 'ongoing' | 'district' | 'photos';
   category?: CategoryKey;
   district?: string;
   ts: number;

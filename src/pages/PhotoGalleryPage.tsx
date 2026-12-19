@@ -57,31 +57,50 @@ export default function PhotoGalleryPage() {
       <h1 className="mt-3 font-brand text-[36px] sm:text-[44px] leading-[1.05] font-normal text-primaryDark">{t(lang, 'photoEssaysTitle')}</h1>
       <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-meta">{t(lang, 'photoEssaysSub')}</p>
 
-      <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {store.photoEssays.map((e, i) => (
-          <motion.article key={e.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: (i % 3) * 0.08, duration: 0.5 }}
-            className="group bg-white border border-line rounded-3xl overflow-hidden shadow-card hover:shadow-lift transition-shadow">
-            <button onClick={() => setSelectedSlug(e.slug)} className="block w-full text-left" aria-label={loc(lang, e.title)}>
-              <div className="img-zoom relative">
-                <SafeImage src={e.cover} alt={loc(lang, e.title)} ratioClass="aspect-[4/3]" className="w-full h-full object-cover" />
-                <span className="absolute left-3 top-3 rounded-full bg-beige/95 border border-line px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-primary inline-flex items-center gap-1"><MapPin size={11} />{e.location}</span>
-                <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-primaryDark/65 text-white backdrop-blur px-3 py-1.5 text-[11.5px] font-semibold"><Maximize2 size={12} />{e.gallery.length} {lang === 'vi' ? 'ảnh' : 'photos'}</span>
-              </div>
-            </button>
-            <div className="p-5">
-              <p className="text-[11px] text-meta">{e.date}</p>
-              <button onClick={() => setSelectedSlug(e.slug)} className="text-left">
-                <h2 className="mt-1.5 font-serif text-[20px] leading-snug font-bold text-ink"><span className="link-underline">{loc(lang, e.title)}</span></h2>
+      {store.photoEssays.length === 0 ? (
+        <div className="mt-10 rounded-3xl border border-dashed border-sage/70 bg-white px-6 py-16 text-center shadow-card">
+          <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
+            <Camera size={28} />
+          </span>
+          <h2 className="mt-5 font-serif text-[22px] font-bold text-primaryDark">
+            {lang === 'vi' ? 'Nội dung bộ ảnh đang được tổng hợp' : 'Photo stories are being curated'}
+          </h2>
+          <p className="mt-2 max-w-md mx-auto text-[14.5px] leading-relaxed text-meta">
+            {lang === 'vi'
+              ? 'Nội dung bộ ảnh đang được tổng hợp và sẽ sớm ra mắt với hình ảnh thực tế do đội ngũ Chấm Toạ Độ thực hiện.'
+              : 'Our photo stories are being compiled and will launch soon with real photography from the Cham Toa Do team.'}
+          </p>
+          <Link to="/" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primaryAccessible text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-primaryDark transition-colors">
+            <ArrowLeft size={16} /> {t(lang, 'backHome').replace(/^←\s*/, '')}
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {store.photoEssays.map((e, i) => (
+            <motion.article key={e.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: (i % 3) * 0.08, duration: 0.5 }}
+              className="group bg-white border border-line rounded-3xl overflow-hidden shadow-card hover:shadow-lift transition-shadow">
+              <button onClick={() => setSelectedSlug(e.slug)} className="block w-full text-left" aria-label={loc(lang, e.title)}>
+                <div className="img-zoom relative">
+                  <SafeImage src={e.cover} alt={loc(lang, e.title)} ratioClass="aspect-[4/3]" className="w-full h-full object-cover" />
+                  <span className="absolute left-3 top-3 rounded-full bg-beige/95 border border-line px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-primary inline-flex items-center gap-1"><MapPin size={11} />{e.location}</span>
+                  <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-primaryDark/65 text-white backdrop-blur px-3 py-1.5 text-[11.5px] font-semibold"><Maximize2 size={12} />{e.gallery.length} {lang === 'vi' ? 'ảnh' : 'photos'}</span>
+                </div>
               </button>
-              <p className="mt-2 text-[13.5px] leading-relaxed text-meta line-clamp-3">{loc(lang, e.excerpt)}</p>
-              <div className="mt-4 flex gap-2">
-                <button onClick={() => setSelectedSlug(e.slug)} className="rounded-full bg-primary text-white px-4 py-2 text-[12.5px] font-semibold hover:bg-accent transition-colors">{lang === 'vi' ? 'Xem bộ ảnh' : 'View story'}</button>
-                <button onClick={() => openLightbox(e.gallery, 0, loc(lang, e.title))} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent transition-colors inline-flex items-center gap-1.5"><Maximize2 size={13} /> Lightbox</button>
+              <div className="p-5">
+                <p className="text-[11px] text-meta">{e.date}</p>
+                <button onClick={() => setSelectedSlug(e.slug)} className="text-left">
+                  <h2 className="mt-1.5 font-serif text-[20px] leading-snug font-bold text-ink"><span className="link-underline">{loc(lang, e.title)}</span></h2>
+                </button>
+                <p className="mt-2 text-[13.5px] leading-relaxed text-meta line-clamp-3">{loc(lang, e.excerpt)}</p>
+                <div className="mt-4 flex gap-2">
+                  <button onClick={() => setSelectedSlug(e.slug)} className="rounded-full bg-primary text-white px-4 py-2 text-[12.5px] font-semibold hover:bg-accent transition-colors">{lang === 'vi' ? 'Xem bộ ảnh' : 'View story'}</button>
+                  <button onClick={() => openLightbox(e.gallery, 0, loc(lang, e.title))} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent transition-colors inline-flex items-center gap-1.5"><Maximize2 size={13} /> Lightbox</button>
+                </div>
               </div>
-            </div>
-          </motion.article>
-        ))}
-      </div>
+            </motion.article>
+          ))}
+        </div>
+      )}
     </main>
   );
 }

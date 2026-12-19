@@ -54,7 +54,25 @@ body {
 .article-body p { line-height: 1.85; color: #1F291F; margin-bottom: 1.1rem; font-size: 1.029rem; }
 .article-body strong { color: #1F6B12; font-weight: 600; }
 
+/* hero photo strip marquee */
+@keyframes ctd-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ctd-marquee { overflow: hidden; }
+.ctd-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: ctd-marquee 42s linear infinite;
+}
+.ctd-marquee:hover .ctd-marquee-track,
+.ctd-marquee:focus-within .ctd-marquee-track {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .ctd-marquee { overflow-x: auto; }
+  .ctd-marquee-track { animation: none; }
 }

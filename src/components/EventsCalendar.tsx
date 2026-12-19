@@ -57,7 +57,7 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
 
   const events = useMemo(() => store.articles.filter((a) => {
     if (!a.startDate) return false;
-    if (a.category !== 'su-kien-van-hoa' && a.category !== 'trien-lam-workshop') return false;
+    if (a.category !== 'su-kien-van-hoa') return false;
     if (filters.district && a.district !== filters.district) return false;
     if (filters.cost && a.costType !== filters.cost) return false;
     if (filters.time && a.timeStatus !== filters.time) return false;
@@ -165,7 +165,7 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
           <div>
             <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.28em] text-primaryDark"><CalendarDays size={14} /> {t(lang, 'navCulture')}</p>
             <h2 className="mt-2 font-brand text-[36px] sm:text-[42px] leading-none text-primaryDark">{t(lang, 'calendarTitle')}</h2>
-            <p className="mt-2 text-[13.5px] text-meta max-w-xl">{lang === 'vi' ? 'Lịch sự kiện văn hoá & triển lãm - workshop theo tháng — lọc nhanh theo Khu vực / Chi phí ngay tại đây, bấm vào sự kiện để xem chi tiết.' : 'Monthly calendar of cultural events and exhibitions - workshops — quick district/cost filters live here; click an event for details.'}</p>
+            <p className="mt-2 text-[13.5px] text-meta max-w-xl">{lang === 'vi' ? 'Lịch sự kiện văn hoá theo tháng, lọc nhanh theo Khu vực hoặc Chi phí ngay tại đây, bấm vào sự kiện để xem chi tiết.' : 'Monthly calendar of cultural events, with quick district and cost filters right here; click an event for details.'}</p>
           </div>
           <div className="flex rounded-full border border-sage/60 bg-white p-1 shadow-card" role="tablist" aria-label="Calendar view">
             {([['month', t(lang, 'monthView')], ['week', lang === 'vi' ? 'Lịch tuần' : 'Week view'], ['agenda', t(lang, 'listView')]] as [View, string][]).map(([v, label]) => (

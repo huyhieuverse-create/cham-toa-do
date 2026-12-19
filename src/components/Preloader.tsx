@@ -85,10 +85,6 @@ export default function Preloader({ onDone }: { onDone: () => void }) {
               <p className="font-serif text-beige tabular leading-none" style={{ fontSize: 'clamp(72px,14vw,150px)' }}>
                 {count}<span className="text-accentLight" style={{ fontSize: '0.45em' }}> %</span>
               </p>
-              <div className="mx-auto mt-6 h-px w-56 bg-white/15 overflow-hidden">
-                <div className="h-full bg-accentLight transition-[width] duration-100" style={{ width: count + '%' }} />
-              </div>
-              <p className="mt-4 text-[10px] uppercase tracking-[0.35em] text-beige/60">Chấm Toạ Độ · Hà Nội</p>
             </div>
             <div aria-hidden className="h-4" />
           </motion.div>

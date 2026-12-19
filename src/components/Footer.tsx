@@ -124,7 +124,7 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
       id: 'u' + Date.now(), slug, title: { vi: f.title, en: f.title }, excerpt: { vi: f.excerpt, en: f.excerpt },
       category: f.category, timeStatus: f.timeStatus,
       startDate: f.startDate || null, endDate: f.endDate || null,
-      costType: f.costType, priceNote: { vi: f.price || (f.costType === 'mien-phi' ? 'Miễn phí tham quan' : 'Có bán vé — xem chi tiết'), en: f.price },
+      costType: f.costType, priceNote: { vi: f.price || (f.costType === 'mien-phi' ? 'Miễn phí tham quan' : 'Có bán vé, xem chi tiết'), en: f.price },
       district: f.district, address: f.address, openingHours: { vi: f.hours, en: f.hours },
       dates: f.datesText, schedule: { vi: '', en: '' },
       heroImage: f.cover, gallery: f.cover ? [{ src: f.cover, caption: 'Ảnh đóng góp' }] : [],
@@ -145,7 +145,7 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
   return (
     <>
       <h2 className="font-serif text-[26px] font-bold text-primary">{lang === 'vi' ? 'Đóng góp bài viết' : 'Contribute an article'}</h2>
-      <p className="mt-1.5 text-[13.5px] text-meta">{lang === 'vi' ? 'Gửi bài về một bảo tàng, triển lãm, workshop hay sự kiện bạn đã trải nghiệm. Bài sẽ vào hàng chờ — admin duyệt rồi mới đăng lên trang.' : 'Send a post about a museum, exhibition, workshop or event you experienced. It enters the review queue — editors publish it after approval.'}</p>
+      <p className="mt-1.5 text-[13.5px] text-meta">{lang === 'vi' ? 'Gửi bài về một bảo tàng, triển lãm, workshop hay sự kiện bạn đã trải nghiệm. Bài sẽ vào hàng chờ, admin duyệt rồi mới đăng lên trang.' : 'Send a post about a museum, exhibition, workshop or event you experienced. It enters the review queue, editors publish it after approval.'}</p>
       <form onSubmit={submit} className="mt-5 space-y-3.5">
         <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Tiêu đề bài *' : 'Article title *'}</span>
           <input required value={f.title} onChange={(e) => set({ title: e.target.value })} className={input} placeholder={lang === 'vi' ? 'Ví dụ: Một ngày ở Bảo tàng Dân tộc học' : 'E.g. A day at the Museum of Ethnology'} /></label>
@@ -191,7 +191,7 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
         <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Tóm tắt ngắn *' : 'Short summary *'}</span>
           <textarea required rows={2} value={f.excerpt} onChange={(e) => set({ excerpt: e.target.value })} className={input} /></label>
         <div>
-          <span className={lblCls}>{lang === 'vi' ? 'Nội dung bài viết — viết liền một khối *' : 'Article content — one flowing block *'}</span>
+          <span className={lblCls}>{lang === 'vi' ? 'Nội dung bài viết, viết liền một khối *' : 'Article content, one flowing block *'}</span>
           <RichTextBlock value={f.content} onChange={(v) => set({ content: v })} rows={10} />
           <p className="mt-1.5 text-[11.5px] text-meta italic">{lang === 'vi' ? 'Mẹo: dòng bắt đầu bằng “•” sẽ được admin đưa thành danh sách kinh nghiệm tham quan.' : 'Tip: lines starting with “•” become the visiting-tips list after approval.'}</p>
         </div>
@@ -223,7 +223,7 @@ export function Footer({ onNavigate }: { onNavigate?: (s: NavSignal) => void }) 
           <ul className="mt-4 space-y-2.5 text-[14px]">
             <li><button onClick={() => onNavigate?.({ kind: 'ongoing' })} className="hover:text-sage transition-colors">{t(lang, 'ctaExplore')}</button></li>
             <li><button onClick={() => onNavigate?.({ kind: 'category', category: 'bao-tang' })} className="hover:text-sage transition-colors">{t(lang, 'ctaDirectory')}</button></li>
-            <li><button onClick={() => onNavigate?.({ kind: 'events' })} className="hover:text-sage transition-colors">{t(lang, 'navCulture')}</button></li>
+            <li><button onClick={() => onNavigate?.({ kind: 'category', category: 'su-kien-van-hoa' })} className="hover:text-sage transition-colors">{t(lang, 'navCulture')}</button></li>
             <li><Link to="/bo-anh" className="hover:text-sage transition-colors">{t(lang, 'photoEssaysTitle')}</Link></li>
             <li><button onClick={() => setEventOpen(true)} className="hover:text-accentLight transition-colors">{t(lang, 'submitEvent')}</button></li>
           </ul>

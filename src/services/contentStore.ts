@@ -82,6 +82,7 @@ export function migrateArticle(raw: any): Article {
 }
 function migrateStore(p: StoreData): StoreData {
   const d = defaultSettings();
+  const freshSeed = seedStore();
   p.articles = (p.articles || []).map(migrateArticle);
   p.settings = { ...d, ...(p.settings || {}), weekIds: p.settings?.weekIds || [] };
   // retire banned legacy copy from saved settings
@@ -89,19 +90,70 @@ function migrateStore(p: StoreData): StoreData {
   if (bannedFooter(p.settings.footerAbout)) p.settings.footerAbout = d.footerAbout;
   const bannedCta = (s: any) => /cuối tuần|weekend/i.test(String(s?.vi || '') + String(s?.en || ''));
   if (bannedCta(p.settings.ctaExplore)) p.settings.ctaExplore = d.ctaExplore;
-  // replace untouched legacy hero defaults with the [CTĐ26] handbook copy
-  const LEGACY_HERO: Record<string, { vi: string; en: string }> = {
-    heroHeadline: { vi: 'Chấm Toạ Độ — Bản đồ bảo tàng & trải nghiệm văn hoá Hà Nội', en: 'Cham Toa Do — Hanoi Museum & Cultural Experience Map' },
-    heroSubtitle: { vi: 'Tổng hợp thông tin bảo tàng, lịch triển lãm mới nhất và những không gian nghệ thuật — giải trí đáng ghé thăm tại Thủ đô.', en: 'Museums, the latest exhibition calendar and art & leisure spaces worth visiting in the capital — all in one elegant guide.' },
+  // replace untouched legacy hero/copy defaults with clean comma-based v4 copy
+  const LEGACY_SETTINGS: Record<string, string[]> = {
+    heroHeadline: [
+      'Chấm Toạ Độ — Bản đồ bảo tàng & trải nghiệm văn hoá Hà Nội',
+      'Chấm Toạ Độ — Cẩm nang số du lịch văn hoá Hà Nội',
+      'Cham Toa Do — Hanoi Museum & Cultural Experience Map',
+    ],
+    heroSubtitle: [
+      'Tổng hợp thông tin bảo tàng, lịch triển lãm mới nhất và những không gian nghệ thuật — giải trí đáng ghé thăm tại Thủ đô.',
+      'Museums, the latest exhibition calendar and art & leisure spaces worth visiting in the capital — all in one elegant guide.',
+    ],
+    photoEssaysSub: [
+      'Những visual story về kiến trúc bảo tàng, không gian triển lãm và góc Hà Nội đẹp nhất — nhấp để xem trọn bộ ảnh.',
+      'Visual stories of museum architecture, exhibition spaces and Hanoi’s most beautiful corners — click to open the full gallery.',
+    ],
+    fanSub: [
+      'Khoảnh khắc văn hoá Hà Nội trên fanpage — qua ống kính cộng đồng yêu Thủ đô.',
+      'Hanoi cultural moments on our fanpage — through the lens of a community that loves the capital.',
+    ],
+    footerAbout: [
+      'Cẩm nang số du lịch văn hoá Hà Nội — đồng hành cùng bạn khám phá bảo tàng, triển lãm, workshop và các sự kiện văn hoá đặc sắc. Chạm một toạ độ, mở một câu chuyện.',
+      'A digital cultural tourism handbook for Hanoi — guiding you through museums, exhibitions, workshops, and vibrant cultural events. Pin a coordinate, unlock a story.',
+    ],
   };
-  for (const k of Object.keys(LEGACY_HERO) as (keyof typeof LEGACY_HERO)[]) {
+  for (const k of Object.keys(LEGACY_SETTINGS)) {
     const cur: any = (p.settings as any)[k];
-    if (cur && (cur.vi === LEGACY_HERO[k].vi || cur.en === LEGACY_HERO[k].en)) (p.settings as any)[k] = (d as any)[k];
+    if (cur && (LEGACY_SETTINGS[k].includes(cur.vi) || LEGACY_SETTINGS[k].includes(cur.en))) {
+      (p.settings as any)[k] = (d as any)[k];
+    }
   }
-  if (!Array.isArray(p.fanPosts)) p.fanPosts = seedStore().fanPosts;
+  if (!Array.isArray(p.fanPosts)) p.fanPosts = [];
   if (!Array.isArray(p.photoEssays)) p.photoEssays = [];
-  if (!p.announcement) p.announcement = seedStore().announcement;
-  p.version = 3;
+  if (!p.announcement) p.announcement = freshSeed.announcement;
+
+  if ((p.version || 0) < 4) {
+    // #14: remove legacy seeded placeholder photo essays while keeping any custom user-created essays
+    const legacyEssayIds = new Set(['pe1', 'pe2', 'pe3', 'pe4', 'pe5', 'pe6']);
+    p.photoEssays = p.photoEssays.filter((e) => !legacyEssayIds.has(e.id));
+
+    // #15: remove legacy fabricated fanpage posts while keeping any admin-curated real posts
+    const legacyFanIds = new Set(['fan1', 'fan2', 'fan3', 'fan4', 'fan5', 'fan6', 'fan7', 'fan8']);
+    p.fanPosts = p.fanPosts.filter((f) => !legacyFanIds.has(f.id));
+
+    // #8: remove legacy fictional cultural event and merge in newly researched Oct 2026–Jan 2027 events
+    p.articles = p.articles.filter((a) => a.slug !== 'hoi-nghi-am-nhac-pho-co');
+    const existingSlugs = new Set(p.articles.map((a) => a.slug));
+    const newCulturalEvents = freshSeed.articles.filter((a) => a.category === 'su-kien-van-hoa' && !existingSlugs.has(a.slug));
+    p.articles = [...p.articles, ...newCulturalEvents];
+
+    // update tour-dem-van-mieu dates/timeStatus if still on legacy placeholder text
+    p.articles = p.articles.map((a) => {
+      if (a.slug === 'tour-dem-van-mieu' && a.dates === 'Các tối cuối tuần') {
+        return { ...a, category: 'su-kien-van-hoa', timeStatus: 'dang-dien-ra', startDate: '2026-12-16', endDate: '2026-12-30', dates: '16/12 – 30/12/2026' };
+      }
+      return a;
+    });
+
+    // #13: replace legacy default announcement with dash-free version
+    if (p.announcement.textVi === 'Triển lãm nghệ thuật tại VCCA mở cửa miễn phí — Tour đêm Văn Miếu cuối tuần còn vé, đặt sớm kẻo hết!') {
+      p.announcement = freshSeed.announcement;
+    }
+  }
+
+  p.version = 4;
   return p;
 }
 
