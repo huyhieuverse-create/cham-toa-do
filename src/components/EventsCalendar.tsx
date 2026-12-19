@@ -181,7 +181,7 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
             <button onClick={() => setShowLong((v) => !v)} aria-expanded={showLong} className="flex w-full items-center justify-between gap-3 text-left">
               <span className="inline-flex items-center gap-2 font-sans text-[15px] font-bold text-primaryDark">
                 <span className="inline-block h-2.5 w-2.5 rounded-full bg-primaryDark" />
-                {lang === 'vi' ? 'Triển lãm dài ngày đang diễn ra' : 'Ongoing long-running exhibitions'}
+                {lang === 'vi' ? 'Sự kiện dài ngày đang diễn ra' : 'Ongoing multi-week events'}
                 <span className="rounded-full bg-sage/30 px-2 py-0.5 text-[11px] font-bold text-primaryDark tabular">{longEvents.length}</span>
               </span>
               <ChevronDown size={18} className={`text-primaryDark transition-transform ${showLong ? 'rotate-180' : ''}`} />
@@ -223,7 +223,6 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
 
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] font-semibold text-meta">
               <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-primaryAccessible inline-block" />{CATEGORY_LABELS['su-kien-van-hoa']?.[lang]}</span>
-              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-primaryDark inline-block" />{CATEGORY_LABELS['trien-lam-workshop']?.[lang]}</span>
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full bg-sage border border-primaryDark/30" />{COST_LABELS['mien-phi']?.[lang]}</span>
               <span className="inline-flex items-center gap-1"><Ticket size={12} className="text-primaryDark" />{COST_LABELS['co-ban-ve']?.[lang]}</span>
             </div>

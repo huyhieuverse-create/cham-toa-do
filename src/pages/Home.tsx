@@ -8,6 +8,7 @@ import type { ActiveTab, ExploreSignal, CategoryKey } from '../types';
 import Hero, { ArticleCard } from '../components/Hero';
 import FilterBar, { CATEGORIES, COSTS, TIMES, defaultFilters, type Filters } from '../components/FilterBar';
 import { FanpageFeed } from '../components/PhotoSections';
+import EventsCalendar from '../components/EventsCalendar';
 import MapView from '../components/MapView';
 import { SafeImage } from '../components/Logo';
 
@@ -289,6 +290,10 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
           )}
         </div>
       </section>
+
+      {(!filters.category || filters.category === 'su-kien-van-hoa') && (
+        <EventsCalendar filters={filters} onFiltersChange={setFilters} />
+      )}
 
       <FanpageFeed />
     </main>

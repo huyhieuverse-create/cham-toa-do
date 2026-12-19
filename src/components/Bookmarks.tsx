@@ -66,8 +66,8 @@ export function BookmarkDrawer() {
                 ))}
                 <div className="mt-5 flex gap-2">
                   <button onClick={() => setShowPlan(false)} className="rounded-full border border-line bg-white px-4 py-2.5 text-[12.5px] font-bold text-primaryDark">{lang === 'vi' ? 'Quay lại danh sách' : 'Back to list'}</button>
-                  <button onClick={() => { close(); navigate('/?category=su-kien-van-hoa'); }} className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-primaryAccessible text-white px-4 py-2.5 text-[12.5px] font-bold hover:bg-primaryDark transition-colors">
-                    <CalendarDays size={14} />{lang === 'vi' ? 'Xem sự kiện văn hoá' : 'View cultural events'}
+                  <button onClick={() => { close(); navigate({ pathname: '/', search: '?category=su-kien-van-hoa', hash: '#su-kien' }); }} className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-primaryAccessible text-white px-4 py-2.5 text-[12.5px] font-bold hover:bg-primaryDark transition-colors">
+                    <CalendarDays size={14} />{lang === 'vi' ? 'Mở Lịch sự kiện' : 'Open Events Calendar'}
                   </button>
                 </div>
               </div>
