@@ -47,30 +47,35 @@ export default function Header({ onNavigate, activeTab = 'home' }: { onNavigate?
     return () => window.removeEventListener('keydown', onKey);
   }, [mobile]);
 
+  const isHomeLike = location.pathname === '/' || location.pathname.startsWith('/admin');
+
   const go = (s: NavSignal) => {
     setMobile(false);
     if (s.kind === 'photos') { navigate('/bo-anh'); return; }
-    if (location.pathname !== '/') { navigate('/'); window.setTimeout(() => onNavigate?.(s), 500); }
+    if (!isHomeLike) { navigate('/'); window.setTimeout(() => onNavigate?.(s), 500); }
     else onNavigate?.(s);
   };
 
   const currentTab: ActiveTab =
     location.pathname.startsWith('/bo-anh') ? 'bo-anh' :
-    location.pathname === '/' ? activeTab :
+    isHomeLike ? activeTab :
     'home';
 
+  const navDot = (active: boolean) =>
+    active ? <span className="h-2 w-2 rounded-full bg-[#1B5E20] inline-block shrink-0" aria-hidden="true" /> : null;
+
   const navBtnCls = (tab: ActiveTab) =>
-    `text-[12px] 2xl:text-[12.5px] uppercase tracking-[0.05em] whitespace-nowrap rounded-full px-3 2xl:px-3.5 py-1.5 transition-colors ${
+    `inline-flex items-center gap-1.5 text-[12px] 2xl:text-[12.5px] uppercase tracking-[0.05em] whitespace-nowrap px-2 2xl:px-2.5 py-1.5 rounded-lg transition-colors ${
       currentTab === tab
-        ? 'bg-primaryAccessible text-white font-bold shadow-card'
-        : 'font-semibold text-primaryDark/85 hover:text-primary hover:bg-sage/20'
+        ? 'font-bold text-[#1B5E20]'
+        : 'font-semibold text-primaryDark/75 hover:text-[#1B5E20]'
     }`;
 
   const mobileBtnCls = (tab: ActiveTab) =>
-    `block w-full text-left rounded-xl px-3.5 py-2 text-[14px] transition-colors ${
+    `flex w-full items-center gap-2 text-left rounded-xl px-3.5 py-2 text-[14px] transition-colors ${
       currentTab === tab
-        ? 'bg-primaryAccessible text-white font-bold'
-        : 'font-semibold text-primaryDark hover:bg-sage/20'
+        ? 'bg-sage/25 text-[#1B5E20] font-bold'
+        : 'font-semibold text-primaryDark hover:bg-sage/15'
     }`;
 
   return (
@@ -79,12 +84,12 @@ export default function Header({ onNavigate, activeTab = 'home' }: { onNavigate?
         <div className="flex h-[72px] flex-nowrap items-center justify-between gap-2 xl:gap-3">
           <button type="button" onClick={() => go({ kind: 'home' })} aria-label="CHẤM TOẠ ĐỘ, Trang chủ" className="shrink-0"><Wordmark lang={lang} /></button>
 
-          <nav className="hidden xl:flex items-center gap-1 2xl:gap-2" aria-label="Điều hướng chính">
-            <button type="button" onClick={() => go({ kind: 'home' })} aria-current={currentTab === 'home' ? 'page' : undefined} className={navBtnCls('home')}>{t(lang, 'navHome')}</button>
-            <button type="button" onClick={() => go({ kind: 'category', category: 'bao-tang' })} aria-current={currentTab === 'bao-tang' ? 'page' : undefined} className={navBtnCls('bao-tang')}>{t(lang, 'navMuseums')}</button>
-            <button type="button" onClick={() => go({ kind: 'category', category: 'trien-lam-workshop' })} aria-current={currentTab === 'trien-lam-workshop' ? 'page' : undefined} className={navBtnCls('trien-lam-workshop')}>{t(lang, 'navExhibitions')}</button>
-            <button type="button" onClick={() => go({ kind: 'category', category: 'su-kien-van-hoa' })} aria-current={currentTab === 'su-kien-van-hoa' ? 'page' : undefined} className={navBtnCls('su-kien-van-hoa')}>{t(lang, 'navCulture')}</button>
-            <button type="button" onClick={() => go({ kind: 'category', category: 'khac' })} aria-current={currentTab === 'khac' ? 'page' : undefined} className={navBtnCls('khac')}>{t(lang, 'navOther')}</button>
+          <nav className="hidden xl:flex items-center gap-2 2xl:gap-4" aria-label="Điều hướng chính">
+            <button type="button" onClick={() => go({ kind: 'home' })} aria-current={currentTab === 'home' ? 'page' : undefined} className={navBtnCls('home')}>{navDot(currentTab === 'home')}{t(lang, 'navHome')}</button>
+            <button type="button" onClick={() => go({ kind: 'category', category: 'bao-tang' })} aria-current={currentTab === 'bao-tang' ? 'page' : undefined} className={navBtnCls('bao-tang')}>{navDot(currentTab === 'bao-tang')}{t(lang, 'navMuseums')}</button>
+            <button type="button" onClick={() => go({ kind: 'category', category: 'trien-lam-workshop' })} aria-current={currentTab === 'trien-lam-workshop' ? 'page' : undefined} className={navBtnCls('trien-lam-workshop')}>{navDot(currentTab === 'trien-lam-workshop')}{t(lang, 'navExhibitions')}</button>
+            <button type="button" onClick={() => go({ kind: 'category', category: 'su-kien-van-hoa' })} aria-current={currentTab === 'su-kien-van-hoa' ? 'page' : undefined} className={navBtnCls('su-kien-van-hoa')}>{navDot(currentTab === 'su-kien-van-hoa')}{t(lang, 'navCulture')}</button>
+            <button type="button" onClick={() => go({ kind: 'category', category: 'khac' })} aria-current={currentTab === 'khac' ? 'page' : undefined} className={navBtnCls('khac')}>{navDot(currentTab === 'khac')}{t(lang, 'navOther')}</button>
           </nav>
 
           <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2.5">
@@ -115,12 +120,12 @@ export default function Header({ onNavigate, activeTab = 'home' }: { onNavigate?
 
       {mobile && (
         <div className="xl:hidden border-t border-line bg-beige px-4 py-4 space-y-1.5">
-          <button type="button" onClick={() => go({ kind: 'home' })} className={mobileBtnCls('home')}>{t(lang, 'navHome')}</button>
-          <button type="button" onClick={() => go({ kind: 'category', category: 'bao-tang' })} className={mobileBtnCls('bao-tang')}>{t(lang, 'navMuseums')}</button>
-          <button type="button" onClick={() => go({ kind: 'category', category: 'trien-lam-workshop' })} className={mobileBtnCls('trien-lam-workshop')}>{t(lang, 'navExhibitions')}</button>
-          <button type="button" onClick={() => go({ kind: 'category', category: 'su-kien-van-hoa' })} className={mobileBtnCls('su-kien-van-hoa')}>{t(lang, 'navCulture')}</button>
-          <button type="button" onClick={() => go({ kind: 'category', category: 'khac' })} className={mobileBtnCls('khac')}>{t(lang, 'navOther')}</button>
-          <Link to="/bo-anh" onClick={() => setMobile(false)} className={mobileBtnCls('bo-anh')}>{t(lang, 'navPhotos')}</Link>
+          <button type="button" onClick={() => go({ kind: 'home' })} className={mobileBtnCls('home')}>{navDot(currentTab === 'home')}{t(lang, 'navHome')}</button>
+          <button type="button" onClick={() => go({ kind: 'category', category: 'bao-tang' })} className={mobileBtnCls('bao-tang')}>{navDot(currentTab === 'bao-tang')}{t(lang, 'navMuseums')}</button>
+          <button type="button" onClick={() => go({ kind: 'category', category: 'trien-lam-workshop' })} className={mobileBtnCls('trien-lam-workshop')}>{navDot(currentTab === 'trien-lam-workshop')}{t(lang, 'navExhibitions')}</button>
+          <button type="button" onClick={() => go({ kind: 'category', category: 'su-kien-van-hoa' })} className={mobileBtnCls('su-kien-van-hoa')}>{navDot(currentTab === 'su-kien-van-hoa')}{t(lang, 'navCulture')}</button>
+          <button type="button" onClick={() => go({ kind: 'category', category: 'khac' })} className={mobileBtnCls('khac')}>{navDot(currentTab === 'khac')}{t(lang, 'navOther')}</button>
+          <Link to="/bo-anh" onClick={() => setMobile(false)} className={mobileBtnCls('bo-anh')}>{navDot(currentTab === 'bo-anh')}{t(lang, 'navPhotos')}</Link>
           <div className="pt-2 space-y-2.5">
             <a href={FB_URL} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3.5 font-semibold text-primary"><Facebook size={17} /> {t(lang, 'followFb')}</a>
             <button onClick={() => { setMobile(false); setEventOpen(true); }} className="inline-flex items-center gap-2 bg-primary text-white rounded-full px-4 py-2.5 text-[13px] font-semibold"><Send size={15} /> {t(lang, 'submitEvent')}</button>

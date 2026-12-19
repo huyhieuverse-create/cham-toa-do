@@ -1,16 +1,16 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  ArrowLeft, ArrowLeftRight, Bold, CornerDownLeft, Eye, ImagePlus, ListPlus, Pilcrow,
-  Plus, Save, Trash2, Upload,
+  AlertCircle, ArrowLeft, ArrowLeftRight, Eye, Film, ImagePlus, Plus, Save, Trash2, Upload,
 } from 'lucide-react';
-import type { Article, ArticleSection, CategoryKey, CostTypeKey, TimeStatusKey } from '../types';
+import type { Article, CategoryKey, CostTypeKey, GalleryImage, TimeStatusKey } from '../types';
 import { useApp } from '../context/AppContext';
 import { t, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
 import { CATEGORIES, COSTS, DISTRICTS, TIMES } from '../components/FilterBar';
 import { Badges } from '../components/Hero';
 import { SafeImage } from '../components/Logo';
 import { fileToCompressedDataUrl } from '../services/contentStore';
+import { ACCEPTED_MEDIA_ATTR, formatFileSize, isVideoMedia, uploadMediaFile, validateMediaFile } from '../services/mediaStorage';
 import RichTextBlock from '../components/RichTextBlock';
 import { sectionsToText, textToSections } from '../services/richText';
 
@@ -32,11 +32,44 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
   const setText = (field: 'title' | 'excerpt' | 'openingHours' | 'priceNote' | 'schedule', l: LField, v: string) =>
     onChange({ ...draft, [field]: { ...draft[field], [l]: v } });
 
+  const [dragging, setDragging] = useState(false);
+  const [uploadQueue, setUploadQueue] = useState<{ id: string; name: string; progress: number; kind: 'image' | 'video' }[]>([]);
+  const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+
   const onCover = async (f: File | undefined) => { if (!f) return; set({ heroImage: await fileToCompressedDataUrl(f) }); };
-  const onGalleryUpload = async (files: FileList | null) => {
+  const handleMediaFiles = async (files: FileList | File[] | null) => {
     if (!files) return;
-    const imgs = await Promise.all([...files].slice(0, 8).map(async (f) => ({ src: await fileToCompressedDataUrl(f), caption: '' })));
-    set({ gallery: [...draft.gallery, ...imgs] });
+    const list = Array.from(files).slice(0, 12);
+    if (!list.length) return;
+    setUploadErrors([]);
+    const errors: string[] = [];
+    const uploaded: GalleryImage[] = [];
+
+    for (const file of list) {
+      const check = validateMediaFile(file);
+      if (!check.ok) {
+        errors.push(check.error);
+        continue;
+      }
+      const qid = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setUploadQueue((prev) => [...prev, { id: qid, name: file.name, progress: 0, kind: check.kind }]);
+      try {
+        const item = await uploadMediaFile(file, (pct) => {
+          setUploadQueue((prev) => prev.map((q) => (q.id === qid ? { ...q, progress: pct } : q)));
+        });
+        uploaded.push(item);
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : `Lỗi tải file “${file.name}”.`);
+      } finally {
+        setUploadQueue((prev) => prev.filter((q) => q.id !== qid));
+      }
+    }
+
+    if (uploaded.length > 0) {
+      set({ gallery: [...draft.gallery, ...uploaded] });
+      showToast(`Đã thêm ${uploaded.length} ảnh/video vào thư viện`);
+    }
+    if (errors.length > 0) setUploadErrors(errors);
   };
   const moveGallery = (i: number, dir: -1 | 1) => {
     const g = [...draft.gallery]; const j = i + dir;
@@ -156,41 +189,116 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
             </div>
           </section>
 
-          {/* Gallery grid */}
+          {/* Gallery & Video grid (Task 6) */}
           <section className="rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className={cardTitle}>{t(lang, 'galleryMgr')} <span className="text-[13px] font-sans font-bold text-white bg-primary rounded-full px-2 py-0.5 tabular align-middle">{draft.gallery.length}</span></h3>
-                <p className="mt-1 text-[12.5px] text-meta">{lang === 'vi' ? 'Ảnh mở trong Lightbox khi người đọc bấm vào. Chú thích hiện ở thanh dưới Lightbox.' : 'Photos open in the Lightbox. Captions show in its bottom bar.'}</p>
+                <h3 className={cardTitle}>
+                  {lang === 'vi' ? 'Thư viện Ảnh & Video' : 'Photos & Videos'}{' '}
+                  <span className="text-[13px] font-sans font-bold text-white bg-primary rounded-full px-2 py-0.5 tabular align-middle">{draft.gallery.length}</span>
+                </h3>
+                <p className="mt-1 text-[12.5px] text-meta">
+                  {lang === 'vi'
+                    ? 'Hỗ trợ kéo thả nhiều file: ảnh (JPG, PNG, WebP ≤ 10MB) và video (MP4, WebM, MOV ≤ 50MB). Video tự lưu trên Supabase Storage (không dùng base64).'
+                    : 'Drag & drop multiple files: images (JPG, PNG, WebP ≤ 10MB) and videos (MP4, WebM, MOV ≤ 50MB).'}
+                </p>
               </div>
-              <div className="flex gap-2">
-                <button onClick={() => set({ gallery: [...draft.gallery, { src: '', caption: '' }] })} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2.5 text-[12.5px] font-semibold text-primary hover:border-accent"><Plus size={14} /> {t(lang, 'addImage')}</button>
-                <button onClick={() => galleryFileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full bg-primary text-white px-4 py-2.5 text-[12.5px] font-semibold hover:bg-accent"><Upload size={14} /> {t(lang, 'upload')}</button>
-                <input ref={galleryFileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => onGalleryUpload(e.target.files)} />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => set({ gallery: [...draft.gallery, { src: '', caption: '', type: 'image' }] })} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2.5 text-[12.5px] font-semibold text-primary hover:border-accent"><Plus size={14} /> {lang === 'vi' ? 'Thêm URL' : 'Add URL'}</button>
+                <button type="button" onClick={() => galleryFileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full bg-primary text-white px-4 py-2.5 text-[12.5px] font-semibold hover:bg-accent"><Upload size={14} /> {lang === 'vi' ? 'Tải ảnh / video' : 'Upload media'}</button>
+                <input ref={galleryFileRef} type="file" accept={ACCEPTED_MEDIA_ATTR} multiple className="hidden" onChange={(e) => { handleMediaFiles(e.target.files); e.target.value = ''; }} />
               </div>
             </div>
-            {draft.gallery.length === 0 ? (
-              <p className="mt-5 rounded-2xl border border-dashed border-line bg-beige py-8 text-center text-[13px] text-meta">{lang === 'vi' ? 'Chưa có ảnh — thêm bằng URL hoặc tải lên từ máy.' : 'No photos yet — add by URL or upload.'}</p>
-            ) : (
-              <div className="mt-5 grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {draft.gallery.map((g, gi) => (
-                  <div key={gi} className="rounded-2xl border border-line bg-beige p-2.5">
-                    <div className="relative rounded-xl overflow-hidden border border-line bg-beige2">
-                      {g.src ? <SafeImage src={g.src} alt="" ratioClass="aspect-[4/3]" className="w-full h-full object-cover" />
-                        : <div className="aspect-[4/3] flex items-center justify-center text-meta text-[12px] px-3 text-center">{lang === 'vi' ? 'Chưa có ảnh — dán URL bên dưới' : 'No image — paste a URL below'}</div>}
-                      <span className="absolute left-2 top-2 rounded-full bg-primaryDark/60 text-white text-[10.5px] font-bold px-2 py-0.5 tabular">#{gi + 1}</span>
+
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); handleMediaFiles(e.dataTransfer.files); }}
+              onClick={() => galleryFileRef.current?.click()}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); galleryFileRef.current?.click(); } }}
+              className={`mt-4 cursor-pointer rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors ${dragging ? 'border-primaryAccessible bg-sage/20 text-primaryDark' : 'border-line bg-beige text-meta hover:border-accent hover:text-primary'}`}
+            >
+              <div className="flex items-center justify-center gap-3 text-primaryAccessible">
+                <ImagePlus size={22} />
+                <Film size={22} />
+              </div>
+              <p className="mt-2 text-[13.5px] font-semibold text-primaryDark">
+                {lang === 'vi' ? 'Kéo thả ảnh hoặc video vào đây, hoặc nhấn để chọn file' : 'Drop images or videos here, or click to browse'}
+              </p>
+              <p className="mt-0.5 text-[11.5px] text-meta">JPG, PNG, WebP (≤ 10MB) · MP4, WebM, MOV (≤ 50MB)</p>
+            </div>
+
+            {uploadQueue.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {uploadQueue.map((q) => (
+                  <div key={q.id} className="rounded-xl border border-sage/60 bg-beige p-3">
+                    <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-primaryDark">
+                      <span className="truncate">{q.kind === 'video' ? '🎬' : '🖼️'} {q.name}</span>
+                      <span className="tabular shrink-0">{q.progress}%</span>
                     </div>
-                    <input className={inp + ' mt-2 !py-2 !text-[12.5px]'} value={g.src.startsWith('data:') ? '' : g.src} placeholder={lang === 'vi' ? 'URL ảnh (để trống nếu đã tải lên)' : 'Image URL (blank if uploaded)'}
-                      onChange={(e) => { const gal = [...draft.gallery]; gal[gi] = { ...gal[gi], src: e.target.value }; set({ gallery: gal }); }} />
-                    <input className={inp + ' mt-2 !py-2 !text-[12.5px]'} value={g.caption} placeholder={t(lang, 'caption')}
-                      onChange={(e) => { const gal = [...draft.gallery]; gal[gi] = { ...gal[gi], caption: e.target.value }; set({ gallery: gal }); }} />
-                    <div className="mt-2 flex items-center gap-1.5">
-                      <button title={lang === 'vi' ? 'Chuyển trái' : 'Move left'} onClick={() => moveGallery(gi, -1)} className="p-2 rounded-lg border border-line bg-white text-primary hover:border-accent disabled:opacity-40" disabled={gi === 0}><ArrowLeft size={13} /></button>
-                      <button title={lang === 'vi' ? 'Chuyển phải' : 'Move right'} onClick={() => moveGallery(gi, 1)} className="p-2 rounded-lg border border-line bg-white text-primary hover:border-accent disabled:opacity-40" disabled={gi === draft.gallery.length - 1}><ArrowLeftRight size={13} /></button>
-                      <button onClick={() => set({ gallery: draft.gallery.filter((_, x) => x !== gi) })} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-2 text-[11.5px] font-semibold text-primaryDark hover:border-primaryDark"><Trash2 size={12} /> {t(lang, 'del')}</button>
+                    <div className="mt-1.5 h-2 rounded-full bg-white overflow-hidden border border-line">
+                      <div className="h-full bg-primaryAccessible transition-all duration-150" style={{ width: `${q.progress}%` }} />
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {uploadErrors.length > 0 && (
+              <div className="mt-4 space-y-1.5 rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] p-3.5 text-[12.5px] text-[#991B1B]">
+                {uploadErrors.map((err, i) => (
+                  <p key={i} className="flex items-start gap-2"><AlertCircle size={15} className="mt-0.5 shrink-0" /><span>{err}</span></p>
+                ))}
+              </div>
+            )}
+
+            {draft.gallery.length === 0 ? (
+              <p className="mt-5 rounded-2xl border border-dashed border-line bg-beige py-6 text-center text-[13px] text-meta">{lang === 'vi' ? 'Chưa có ảnh hoặc video nào.' : 'No images or videos yet.'}</p>
+            ) : (
+              <div className="mt-5 grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {draft.gallery.map((g, gi) => {
+                  const isVid = isVideoMedia(g);
+                  return (
+                    <div key={gi} className="rounded-2xl border border-line bg-beige p-2.5">
+                      <div className="relative rounded-xl overflow-hidden border border-line bg-beige2">
+                        {g.src ? (
+                          isVid ? (
+                            <video src={g.src} controls playsInline preload="metadata" className="w-full aspect-[4/3] object-cover bg-black" />
+                          ) : (
+                            <SafeImage src={g.src} alt="" ratioClass="aspect-[4/3]" className="w-full h-full object-cover" />
+                          )
+                        ) : (
+                          <div className="aspect-[4/3] flex items-center justify-center text-meta text-[12px] px-3 text-center">{lang === 'vi' ? 'Chưa có media, dán URL bên dưới' : 'No media, paste a URL below'}</div>
+                        )}
+                        <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-primaryDark/75 text-white text-[10px] font-bold px-2 py-0.5 tabular">
+                          {isVid ? <><Film size={10} /> VIDEO</> : 'ẢNH'} #{gi + 1}
+                        </span>
+                        {g.sizeBytes ? (
+                          <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/60 text-white text-[10px] font-semibold px-2 py-0.5 tabular">
+                            {formatFileSize(g.sizeBytes)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <input className={inp + ' mt-2 !py-2 !text-[12.5px]'} value={g.src.startsWith('data:') ? '' : g.src} placeholder={lang === 'vi' ? 'URL ảnh hoặc video (.mp4 / .webm)' : 'Image or video URL (.mp4 / .webm)'}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const gal = [...draft.gallery];
+                          const nextType = isVideoMedia({ src: val }) ? 'video' : 'image';
+                          gal[gi] = { ...gal[gi], src: val, type: nextType };
+                          set({ gallery: gal });
+                        }} />
+                      <input className={inp + ' mt-2 !py-2 !text-[12.5px]'} value={g.caption} placeholder={t(lang, 'caption')}
+                        onChange={(e) => { const gal = [...draft.gallery]; gal[gi] = { ...gal[gi], caption: e.target.value }; set({ gallery: gal }); }} />
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <button type="button" title={lang === 'vi' ? 'Chuyển trái' : 'Move left'} onClick={() => moveGallery(gi, -1)} className="p-2 rounded-lg border border-line bg-white text-primary hover:border-accent disabled:opacity-40" disabled={gi === 0}><ArrowLeft size={13} /></button>
+                        <button type="button" title={lang === 'vi' ? 'Chuyển phải' : 'Move right'} onClick={() => moveGallery(gi, 1)} className="p-2 rounded-lg border border-line bg-white text-primary hover:border-accent disabled:opacity-40" disabled={gi === draft.gallery.length - 1}><ArrowLeftRight size={13} /></button>
+                        <button type="button" onClick={() => set({ gallery: draft.gallery.filter((_, x) => x !== gi) })} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-2 text-[11.5px] font-semibold text-primaryDark hover:border-primaryDark"><Trash2 size={12} /> {t(lang, 'del')}</button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>

@@ -1,10 +1,11 @@
 import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Bookmark, Camera, Clock, ExternalLink, Facebook, Link2, MapPin, Share2, Tag, Ticket, CalendarDays, Compass } from 'lucide-react';
+import { ArrowLeft, Bookmark, Camera, Clock, ExternalLink, Facebook, Film, Link2, MapPin, Share2, Tag, Ticket, CalendarDays, Compass } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { loc, t, FB_URL, displayDates } from '../i18n';
 import { SafeImage } from '../components/Logo';
 import { Badges, BookmarkBtn, ArticleCard } from '../components/Hero';
+import { isVideoMedia } from '../services/mediaStorage';
 import type { Article, LocalizedText } from '../types';
 
 function renderRich(text: string) {
@@ -160,15 +161,37 @@ export default function ArticleDetail() {
         <article className="lg:col-span-8 article-body max-w-none">
           {sections.slice(0, 2).map((s, i) => renderSection(s, i))}
 
-          {/* inline gallery */}
+          {/* inline gallery (images + videos) */}
           <div className="my-10">
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {a.gallery.slice(0, 6).map((g, i) => (
-                <button key={i} onClick={() => openLightbox(a.gallery, i, loc(lang, a.title))} className="img-zoom group relative rounded-2xl overflow-hidden border border-line text-left" title={g.caption}>
-                  <SafeImage src={g.src} alt={g.caption} ratioClass={i === 0 ? 'aspect-[4/3] col-span-2' : 'aspect-[4/3]'} className="w-full h-full object-cover" />
-                  {i === 0 && <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-primaryDark/70 to-transparent text-white text-[12px] px-4 pb-3 pt-8">{g.caption}</span>}
-                </button>
-              ))}
+              {a.gallery.map((g, i) => {
+                const isVid = isVideoMedia(g);
+                if (isVid) {
+                  return (
+                    <figure key={i} className="col-span-2 md:col-span-3 rounded-2xl overflow-hidden border border-line bg-black">
+                      <video
+                        src={g.src}
+                        poster={g.poster}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="w-full max-h-[540px] object-contain bg-black"
+                      />
+                      {g.caption && (
+                        <figcaption className="flex items-center gap-1.5 bg-white px-4 py-2.5 text-[12.5px] text-meta">
+                          <Film size={13} className="text-primary shrink-0" />{g.caption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  );
+                }
+                return (
+                  <button key={i} onClick={() => openLightbox(a.gallery, i, loc(lang, a.title))} className="img-zoom group relative rounded-2xl overflow-hidden border border-line text-left" title={g.caption}>
+                    <SafeImage src={g.src} alt={g.caption} ratioClass="aspect-[4/3]" className="w-full h-full object-cover" />
+                    {i === 0 && g.caption && <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-primaryDark/70 to-transparent text-white text-[12px] px-4 pb-3 pt-8">{g.caption}</span>}
+                  </button>
+                );
+              })}
             </div>
             <p className="mt-2.5 text-[11.5px] text-meta italic flex items-center gap-1.5"><Share2 size={12} />{lang === 'vi' ? 'Nhấp vào ảnh để xem fullscreen, duyệt bằng phím ← → hoặc vuốt trên điện thoại.' : 'Click a photo for fullscreen; browse with ← → keys or swipe.'}</p>
           </div>

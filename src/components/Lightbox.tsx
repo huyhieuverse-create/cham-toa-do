@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Film, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { isVideoMedia } from '../services/mediaStorage';
 import { t } from '../i18n';
 
 export default function Lightbox() {
@@ -53,10 +54,17 @@ export default function Lightbox() {
           <div className="relative flex-1 min-h-0 flex items-center justify-center px-2 sm:px-20 pb-4" onClick={(e) => { if (e.target === e.currentTarget) closeLightbox(); }}>
             <button onClick={prev} aria-label="Ảnh trước (←)" className="absolute left-3 sm:left-5 z-10 w-11 h-11 rounded-full bg-white/10 border border-white/20 text-white flex items-center justify-center hover:bg-primary transition-colors"><ChevronLeft size={22} /></button>
             <AnimatePresence mode="wait">
-              <motion.img key={idx} src={images[idx].src} alt={images[idx].caption}
-                initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -60 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="max-h-full max-w-full object-contain rounded-lg shadow-2xl select-none"
-                draggable={false} onError={(e) => { (e.target as HTMLImageElement).style.opacity = '0.25'; }} />
+              {isVideoMedia(images[idx]) ? (
+                <motion.div key={idx} initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -60 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                  className="max-h-full max-w-full flex items-center justify-center">
+                  <video src={images[idx].src} controls playsInline preload="metadata" className="max-h-[75vh] max-w-full rounded-lg shadow-2xl bg-black" />
+                </motion.div>
+              ) : (
+                <motion.img key={idx} src={images[idx].src} alt={images[idx].caption}
+                  initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -60 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className="max-h-full max-w-full object-contain rounded-lg shadow-2xl select-none"
+                  draggable={false} onError={(e) => { (e.target as HTMLImageElement).style.opacity = '0.25'; }} />
+              )}
             </AnimatePresence>
             <button onClick={next} aria-label="Ảnh sau (→)" className="absolute right-3 sm:right-5 z-10 w-11 h-11 rounded-full bg-white/10 border border-white/20 text-white flex items-center justify-center hover:bg-primary transition-colors"><ChevronRight size={22} /></button>
           </div>
@@ -67,8 +75,12 @@ export default function Lightbox() {
             <div className="mt-3 flex justify-center gap-2 overflow-x-auto no-scrollbar py-1">
               {images.map((im, i) => (
                 <button key={i} onClick={() => setLbIndex(i)} aria-label={`${t(lang, 'lightboxOf')} ${i + 1}`}
-                  className={`shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 transition ${i === idx ? 'border-accentLight opacity-100' : 'border-transparent opacity-45 hover:opacity-80'}`}>
-                  <img src={im.src} alt="" className="w-full h-full object-cover" loading="lazy" />
+                  className={`relative shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 transition ${i === idx ? 'border-accentLight opacity-100' : 'border-transparent opacity-45 hover:opacity-80'}`}>
+                  {isVideoMedia(im) ? (
+                    <span className="flex h-full w-full items-center justify-center bg-black text-white"><Film size={18} /></span>
+                  ) : (
+                    <img src={im.src} alt="" className="w-full h-full object-cover" loading="lazy" />
+                  )}
                 </button>
               ))}
             </div>

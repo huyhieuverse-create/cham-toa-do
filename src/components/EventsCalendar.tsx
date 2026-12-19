@@ -23,9 +23,9 @@ const MONTHS_VI = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', '
 const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = { vi: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] } as const;
 
-/** Category colour ONLY (cost is shown separately as a mini-tag/dot). */
+/** High-contrast WCAG AA category colour tokens (Task 1). */
 function catColor(a: Article): string {
-  return a.category === 'su-kien-van-hoa' ? '#1F6B12' : '#0D5107';
+  return a.category === 'su-kien-van-hoa' ? '#1B5E20' : '#C2410C';
 }
 function googleCalUrl(a: Article, lang: string): string {
   if (!a.startDate) return '#';
@@ -57,7 +57,11 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
 
   const events = useMemo(() => store.articles.filter((a) => {
     if (!a.startDate) return false;
-    if (a.category !== 'su-kien-van-hoa') return false;
+    if (filters.category === 'su-kien-van-hoa') {
+      if (a.category !== 'su-kien-van-hoa') return false;
+    } else {
+      if (a.category !== 'su-kien-van-hoa' && a.category !== 'trien-lam-workshop') return false;
+    }
     if (filters.district && a.district !== filters.district) return false;
     if (filters.cost && a.costType !== filters.cost) return false;
     if (filters.time && a.timeStatus !== filters.time) return false;
@@ -119,8 +123,14 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
   };
 
   const costChip = (a: Article) => (
-    <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${a.costType === 'mien-phi' ? 'bg-[#E8F5E3] text-primaryDark border border-sage' : 'bg-white text-primaryDark border border-line'}`}>
-      {a.costType === 'mien-phi' && <span className="inline-block h-1.5 w-1.5 rounded-full bg-sage" />}
+    <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide border ${
+      a.costType === 'mien-phi'
+        ? 'bg-[#CCFBF1] text-[#0F766E] border-[#5EEAD4]'
+        : 'bg-[#EDE9FE] text-[#6D28D9] border-[#C4B5FD]'
+    }`}>
+      {a.costType === 'mien-phi'
+        ? <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
+        : <Ticket size={11} className="shrink-0" />}
       {COST_LABELS[a.costType]?.[lang]}
     </span>
   );
@@ -163,9 +173,8 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.28em] text-primaryDark"><CalendarDays size={14} /> {t(lang, 'navCulture')}</p>
-            <h2 className="mt-2 font-brand text-[36px] sm:text-[42px] leading-none text-primaryDark">{t(lang, 'calendarTitle')}</h2>
-            <p className="mt-2 text-[13.5px] text-meta max-w-xl">{lang === 'vi' ? 'Lịch sự kiện văn hoá theo tháng, lọc nhanh theo Khu vực hoặc Chi phí ngay tại đây, bấm vào sự kiện để xem chi tiết.' : 'Monthly calendar of cultural events, with quick district and cost filters right here; click an event for details.'}</p>
+            <h2 className="font-brand text-[36px] sm:text-[42px] leading-none text-primaryDark">{t(lang, 'calendarTitle')}</h2>
+            <p className="mt-2 text-[13.5px] text-meta max-w-xl">{lang === 'vi' ? 'Lịch sự kiện văn hoá và triển lãm / workshop theo tháng, lọc nhanh theo Khu vực hoặc Chi phí ngay tại đây, bấm vào sự kiện để xem chi tiết.' : 'Monthly calendar of cultural events and exhibitions / workshops, with quick district and cost filters right here; click an event for details.'}</p>
           </div>
           <div className="flex rounded-full border border-sage/60 bg-white p-1 shadow-card" role="tablist" aria-label="Calendar view">
             {([['month', t(lang, 'monthView')], ['week', lang === 'vi' ? 'Lịch tuần' : 'Week view'], ['agenda', t(lang, 'listView')]] as [View, string][]).map(([v, label]) => (
@@ -180,8 +189,10 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
           <div className="mt-6 rounded-3xl border border-sage/60 bg-white p-4 shadow-card">
             <button onClick={() => setShowLong((v) => !v)} aria-expanded={showLong} className="flex w-full items-center justify-between gap-3 text-left">
               <span className="inline-flex items-center gap-2 font-sans text-[15px] font-bold text-primaryDark">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-primaryDark" />
-                {lang === 'vi' ? 'Sự kiện dài ngày đang diễn ra' : 'Ongoing multi-week events'}
+                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: longEvents.some((e) => e.category === 'trien-lam-workshop') ? '#C2410C' : '#1B5E20' }} />
+                {longEvents.some((e) => e.category === 'trien-lam-workshop')
+                  ? (lang === 'vi' ? 'Triển lãm dài ngày đang diễn ra' : 'Ongoing long-running exhibitions')
+                  : (lang === 'vi' ? 'Sự kiện dài ngày đang diễn ra' : 'Ongoing multi-week events')}
                 <span className="rounded-full bg-sage/30 px-2 py-0.5 text-[11px] font-bold text-primaryDark tabular">{longEvents.length}</span>
               </span>
               <ChevronDown size={18} className={`text-primaryDark transition-transform ${showLong ? 'rotate-180' : ''}`} />
@@ -221,10 +232,21 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
               </div>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] font-semibold text-meta">
-              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-primaryAccessible inline-block" />{CATEGORY_LABELS['su-kien-van-hoa']?.[lang]}</span>
-              <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full bg-sage border border-primaryDark/30" />{COST_LABELS['mien-phi']?.[lang]}</span>
-              <span className="inline-flex items-center gap-1"><Ticket size={12} className="text-primaryDark" />{COST_LABELS['co-ban-ve']?.[lang]}</span>
+            <div className="mt-3 flex flex-wrap items-center gap-2.5 text-[11.5px] font-bold">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#1B5E20] px-2.5 py-1 text-white">
+                <span className="h-2 w-2 rounded-full bg-white/80 inline-block" />{CATEGORY_LABELS['su-kien-van-hoa']?.[lang]}
+              </span>
+              {filters.category !== 'su-kien-van-hoa' && (
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-[#C2410C] px-2.5 py-1 text-white">
+                  <span className="h-2 w-2 rounded-full bg-white/80 inline-block" />{CATEGORY_LABELS['trien-lam-workshop']?.[lang]}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#CCFBF1] px-2.5 py-1 text-[#0F766E] border border-[#5EEAD4]">
+                <span className="inline-block h-2 w-2 rounded-full bg-[#0F766E]" />{COST_LABELS['mien-phi']?.[lang]}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#EDE9FE] px-2.5 py-1 text-[#6D28D9] border border-[#C4B5FD]">
+                <Ticket size={12} />{COST_LABELS['co-ban-ve']?.[lang]}
+              </span>
             </div>
 
             {view === 'month' ? (
@@ -255,7 +277,9 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
                               <div key={a.id} className="group relative">
                                 {popover(a, alignRight)}
                                 <button style={p.style} className={p.cls} onClick={(e) => { e.stopPropagation(); setDetail(a); }} aria-label={loc(lang, a.title)}>
-                                  {a.costType === 'mien-phi' && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sage inline-block" />}
+                                  {a.costType === 'mien-phi'
+                                    ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#99F6E4] inline-block" />
+                                    : <Ticket size={10} className="shrink-0 text-[#EDE9FE]" />}
                                   <span className="truncate">{loc(lang, a.title)}</span>
                                 </button>
                               </div>

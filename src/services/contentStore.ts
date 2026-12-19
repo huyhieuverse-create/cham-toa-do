@@ -1,4 +1,4 @@
-import type { StoreData, Article, PhotoEssay, FanPost, SiteSettings } from '../types';
+import type { StoreData, Article, PhotoEssay, FanPost, SiteSettings, FbSyncSettings } from '../types';
 import { seedStore, defaultSettings } from '../data/seed';
 import { cloudEnabled, fetchStoreRow, pushStoreRow, insertSubmission, fetchSubmissions, updateSubmissionStatus, getAccessToken } from './supabase';
 import { ARTICLE_COORDS } from '../data/geo';
@@ -123,6 +123,7 @@ function migrateStore(p: StoreData): StoreData {
   if (!Array.isArray(p.fanPosts)) p.fanPosts = [];
   if (!Array.isArray(p.photoEssays)) p.photoEssays = [];
   if (!p.announcement) p.announcement = freshSeed.announcement;
+  if (!p.fbSync) p.fbSync = { autoSync: false, mode: 'draft', lastSyncedAt: null };
 
   if ((p.version || 0) < 4) {
     // #14: remove legacy seeded placeholder photo essays while keeping any custom user-created essays
@@ -222,6 +223,12 @@ export function setAnnouncement(patch: Partial<StoreData['announcement']>) {
 export function setSettings(patch: Partial<SiteSettings>) {
   const s = load(); cache = { ...s, settings: { ...s.settings, ...patch } }; save();
 }
+export function setFbSyncSettings(patch: Partial<FbSyncSettings>) {
+  const s = load();
+  const prev: FbSyncSettings = s.fbSync || { autoSync: false, mode: 'draft', lastSyncedAt: null };
+  cache = { ...s, fbSync: { ...prev, ...patch } };
+  save();
+}
 /** make exactly one article the hero featured story */
 export function setFeatured(id: string) {
   const s = load(); cache = { ...s, articles: s.articles.map((a) => ({ ...a, featured: a.id === id })) }; save();
@@ -299,6 +306,19 @@ export async function fetchCloudContributions(): Promise<Contribution[]> {
   return rows
     .filter((r) => r.kind === 'article' && r.payload && typeof r.payload === 'object')
     .map((r) => ({ ...(r.payload as Contribution), status: (r.status as Contribution['status']) || 'pending' }));
+}
+/** Facebook post drafts synced into `submissions` (kind='fb_post') awaiting admin approval */
+export async function fetchCloudFbDrafts(): Promise<{ id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; post: FanPost }[]> {
+  if (!cloudEnabled()) return [];
+  const rows = await fetchSubmissions();
+  return rows
+    .filter((r) => r.kind === 'fb_post' && r.payload && typeof r.payload === 'object')
+    .map((r) => ({
+      id: r.id,
+      status: (r.status as 'pending' | 'approved' | 'rejected') || 'pending',
+      createdAt: r.created_at,
+      post: r.payload as FanPost,
+    }));
 }
 
 /* ------- client-side image compression for admin uploads ------- */

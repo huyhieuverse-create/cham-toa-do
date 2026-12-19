@@ -5,7 +5,14 @@ export type CategoryKey = 'bao-tang' | 'trien-lam-workshop' | 'su-kien-van-hoa' 
 export type TimeStatusKey = 'dang-dien-ra' | 'sap-dien-ra' | 'mo-quanh-nam';
 export type CostTypeKey = 'mien-phi' | 'co-ban-ve';
 
-export interface GalleryImage { src: string; caption: string; }
+export interface GalleryImage {
+  src: string;
+  caption: string;
+  type?: 'image' | 'video';
+  mimeType?: string;
+  sizeBytes?: number;
+  poster?: string;
+}
 export interface LocalizedText { vi: string; en: string; }
 
 export interface ArticleSection {
@@ -71,6 +78,18 @@ export interface FanPost {
   time: string;
   likes: string;
   link: string;
+  facebookPostId?: string;
+  createdAt?: string;
+  mediaType?: 'image' | 'video';
+  videoUrl?: string;
+}
+
+export interface FbSyncSettings {
+  autoSync: boolean;
+  mode: 'publish' | 'draft';
+  lastSyncedAt: string | null;
+  lastStatus?: string;
+  lastCount?: number;
 }
 
 export interface Announcement {
@@ -102,6 +121,7 @@ export interface StoreData {
   fanPosts: FanPost[];
   announcement: Announcement;
   settings: SiteSettings;
+  fbSync?: FbSyncSettings;
   version: number;
 }
 

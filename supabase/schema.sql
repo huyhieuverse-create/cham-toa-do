@@ -47,3 +47,35 @@ create policy "admin delete submissions" on public.submissions
 
 -- Sau khi chạy SQL: vào Authentication → Users → Add user để tạo tài khoản admin
 -- (email + mật khẩu). Lần đầu admin đăng nhập, website sẽ tự đẩy dữ liệu hiện tại lên cloud.
+
+-- =====================================================================
+-- Supabase Storage bucket `media` (cho upload ảnh & video trong Admin CMS)
+-- =====================================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'media',
+  'media',
+  true,
+  52428800, -- 50 MB
+  array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime']
+)
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "public read media" on storage.objects;
+create policy "public read media" on storage.objects
+  for select using (bucket_id = 'media');
+
+drop policy if exists "admin insert media" on storage.objects;
+create policy "admin insert media" on storage.objects
+  for insert with check (bucket_id = 'media' and auth.role() = 'authenticated');
+
+drop policy if exists "admin update media" on storage.objects;
+create policy "admin update media" on storage.objects
+  for update using (bucket_id = 'media' and auth.role() = 'authenticated');
+
+drop policy if exists "admin delete media" on storage.objects;
+create policy "admin delete media" on storage.objects
+  for delete using (bucket_id = 'media' and auth.role() = 'authenticated');

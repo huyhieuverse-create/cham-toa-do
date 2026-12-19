@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, Camera, ChevronLeft, Download, FileJson, Lock, LogOut, Plus, RotateCcw, Save, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Camera, Check, ChevronLeft, Copy, Download, ExternalLink, Facebook, FileJson, Lock, LogOut, Plus, RefreshCw, RotateCcw, Save, Trash2, Upload, Webhook, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { t, loc, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
 import type { Article, PhotoEssay, FanPost } from '../types';
 import { CATEGORIES, DISTRICTS, COSTS, TIMES } from '../components/FilterBar';
-import { deleteArticle, deleteEssay, deleteFanPost, exportJSON, fetchCloudContributions, fileToCompressedDataUrl, getContributions, getSubmissions, importJSON, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFeatured, setSettings, subscribeContribs, upsertArticle, upsertEssay, upsertFanPost } from '../services/contentStore';
+import { deleteArticle, deleteEssay, deleteFanPost, exportJSON, fetchCloudContributions, fetchCloudFbDrafts, fileToCompressedDataUrl, getContributions, getSubmissions, importJSON, replaceStore, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFbSyncSettings, setFeatured, setSettings, subscribeContribs, upsertArticle, upsertEssay, upsertFanPost } from '../services/contentStore';
 import type { Contribution } from '../services/contentStore';
+import { FB_PAGE_ID, FB_PAGE_URL, getWebhookEndpointUrl, triggerFacebookSync, type FbDraftRow } from '../services/fbSync';
+import { updateSubmissionStatus } from '../services/supabase';
 import { SafeImage, Wordmark } from '../components/Logo';
 import ArticleEditor from './ArticleEditor';
 
@@ -32,14 +34,18 @@ function blankArticle(): Article {
   };
 }
 
-export default function Admin() {
+export default function Admin({ onExitToPreview }: { onExitToPreview?: () => void }) {
   const { lang, showToast, store, setLang, cloud, supaUser, supaLogin, supaLogout } = useApp();
   const [authed, setAuthed] = useState(() => { try { return sessionStorage.getItem('chamtoado.admin') === '1'; } catch { return false; } });
   const [pass, setPass] = useState('');
   const [email, setEmail] = useState('');
   const [contribs, setContribs] = useState<Contribution[]>(() => getContributions());
   const [expandedContrib, setExpandedContrib] = useState<string | null>(null);
-  const [tab, setTab] = useState<'articles' | 'essays' | 'fan' | 'queue' | 'settings' | 'announce' | 'data'>('articles');
+  const [tab, setTab] = useState<'articles' | 'essays' | 'fan' | 'fbSync' | 'queue' | 'settings' | 'announce' | 'data'>('articles');
+  const [fbSyncing, setFbSyncing] = useState(false);
+  const [fbMessage, setFbMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [fbDrafts, setFbDrafts] = useState<FbDraftRow[]>([]);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [draft, setDraft] = useState<Article | null>(null);
   const [essayDraft, setEssayDraft] = useState<PhotoEssay | null>(null);
   const [ann, setAnn] = useState({ ...store.announcement });
@@ -62,6 +68,52 @@ export default function Admin() {
       });
     }).catch(() => {});
   }, [tab, cloud, supaUser]);
+
+  const reloadFbDrafts = () => {
+    if (!cloud || !supaUser) return;
+    fetchCloudFbDrafts().then(setFbDrafts).catch(() => {});
+  };
+  useEffect(() => {
+    if (tab === 'fbSync' && cloud && supaUser) reloadFbDrafts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, cloud, supaUser]);
+
+  const fbSyncCfg = store.fbSync || { autoSync: false, mode: 'draft' as const, lastSyncedAt: null };
+  const webhookUrl = getWebhookEndpointUrl();
+
+  const runFbSyncNow = async () => {
+    setFbSyncing(true);
+    setFbMessage(null);
+    const res = await triggerFacebookSync(fbSyncCfg.mode, 10);
+    setFbSyncing(false);
+    if (!res.ok) {
+      setFbMessage({ kind: 'err', text: res.error || 'Đồng bộ Facebook thất bại.' });
+      showToast(res.error || 'Đồng bộ Facebook thất bại');
+      return;
+    }
+    if (res.storeData) replaceStore(res.storeData);
+    const msg = `Đồng bộ xong (${res.mode === 'publish' ? 'đăng ngay' : 'lưu Chờ duyệt'}): ${res.synced ?? 0} bài mới, ${res.skipped ?? 0} bài trùng đã bỏ qua.`;
+    setFbMessage({ kind: 'ok', text: msg });
+    showToast(msg);
+    if (res.mode === 'draft') reloadFbDrafts();
+  };
+
+  const approveFbDraft = async (row: FbDraftRow) => {
+    const pid = row.post.facebookPostId;
+    const dup = pid && store.fanPosts.some((fp) => fp.facebookPostId === pid || fp.id === row.id);
+    if (!dup) upsertFanPost(row.post);
+    if (cloud) await updateSubmissionStatus(row.id, 'approved').catch(() => {});
+    setFbDrafts((prev) => prev.map((x) => (x.id === row.id ? { ...x, status: 'approved' } : x)));
+    showToast(dup ? 'Bài viết đã tồn tại (bỏ qua trùng lặp)' : 'Đã duyệt & đăng lên Fanpage Feed');
+  };
+
+  const rejectFbDraft = async (row: FbDraftRow) => {
+    if (cloud) await updateSubmissionStatus(row.id, 'rejected').catch(() => {});
+    setFbDrafts((prev) => prev.map((x) => (x.id === row.id ? { ...x, status: 'rejected' } : x)));
+    showToast('Đã từ chối bản nháp Facebook');
+  };
+
+  const pendingFbDrafts = fbDrafts.filter((d) => d.status === 'pending');
 
   const pendingCount = contribs.filter((c) => c.status === 'pending').length;
   const effectiveAuthed = cloud ? !!supaUser : authed;
@@ -90,6 +142,11 @@ export default function Admin() {
           <p className="mt-4 rounded-xl bg-beige border border-line px-4 py-2.5 text-[12px] text-meta">{cloud
             ? (lang === 'vi' ? `Đăng nhập bằng tài khoản Supabase Auth${supaUser ? '' : ''}.` : 'Sign in with your Supabase Auth account.')
             : <>{lang === 'vi' ? 'Đăng nhập bằng mật khẩu demo của dự án (ghi trong README).' : 'Sign in with the project demo password (see README).'}</>}</p>
+          {onExitToPreview && (
+            <button type="button" onClick={onExitToPreview} className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-5 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primary transition-colors">
+              <ChevronLeft size={14} /> {lang === 'vi' ? 'Xem giao diện trang chủ' : 'Preview homepage'}
+            </button>
+          )}
         </div>
       </main>
     );
@@ -143,7 +200,11 @@ export default function Admin() {
             <button onClick={() => setLang('vi')} className={`px-2.5 py-1 rounded-full ${lang === 'vi' ? 'bg-primary text-white' : 'text-meta'}`}>VI</button>
             <button onClick={() => setLang('en')} className={`px-2.5 py-1 rounded-full ${lang === 'en' ? 'bg-primary text-white' : 'text-meta'}`}>EN</button>
           </div>
-          <Link to="/" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent"><ChevronLeft size={14} /> {t(lang, 'backHome')}</Link>
+          {onExitToPreview ? (
+            <button type="button" onClick={onExitToPreview} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent"><ChevronLeft size={14} /> {lang === 'vi' ? 'Xem giao diện trang chủ' : 'Homepage preview'}</button>
+          ) : (
+            <Link to="/" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent"><ChevronLeft size={14} /> {t(lang, 'backHome')}</Link>
+          )}
           <button onClick={logout} className="inline-flex items-center gap-1.5 rounded-full bg-ink text-white px-4 py-2 text-[12.5px] font-semibold hover:bg-primary"><LogOut size={14} /> {t(lang, 'logout')}</button>
         </div>
       </div>
@@ -163,6 +224,7 @@ export default function Admin() {
         {tabBtn('queue', `${lang === 'vi' ? 'Chờ duyệt' : 'Review queue'} (${pendingCount})`)}
         {tabBtn('essays', t(lang, 'photoEssaysTitle'))}
         {tabBtn('fan', 'Fanpage Feed')}
+        {tabBtn('fbSync', `${lang === 'vi' ? 'Đồng bộ Facebook' : 'Facebook Sync'}${pendingFbDrafts.length ? ` (${pendingFbDrafts.length})` : ''}`)}
         {tabBtn('settings', lang === 'vi' ? 'Trang chủ & Giao diện' : 'Homepage & Interface')}
         {tabBtn('announce', t(lang, 'announcementMgr'))}
         {tabBtn('data', lang === 'vi' ? 'Dữ liệu & Sự kiện gửi về' : 'Data & Submissions')}
@@ -283,6 +345,152 @@ export default function Admin() {
             <label className="block"><span className={lbl}>{lang === 'vi' ? 'Thời gian hiển thị' : 'Displayed time'}</span><input className={inp} value={fanDraft.time} onChange={(e) => setFanDraft({ ...fanDraft, time: e.target.value })} placeholder="2 giờ trước" /></label>
             <label className="block"><span className={lbl}>Likes</span><input className={inp} value={fanDraft.likes} onChange={(e) => setFanDraft({ ...fanDraft, likes: e.target.value })} placeholder="1.2K" /></label>
             <label className="block sm:col-span-2"><span className={lbl}>Link bài viết (mặc định về Fanpage)</span><input className={inp} value={fanDraft.link} onChange={(e) => setFanDraft({ ...fanDraft, link: e.target.value })} /></label>
+          </div>
+        </div>
+      )}
+
+      {tab === 'fbSync' && (
+        <div className="mt-6 space-y-6">
+          <div className="rounded-3xl border border-line bg-white p-5 sm:p-7 shadow-card">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary">
+                  <Facebook size={14} /> Meta Graph API v21.0
+                </p>
+                <h2 className="mt-1.5 font-serif text-[24px] font-bold text-primaryDark">Đồng bộ Facebook tự động</h2>
+                <p className="mt-1 text-[13.5px] text-meta">
+                  Fanpage đích: <a href={FB_PAGE_URL} target="_blank" rel="noreferrer" className="font-semibold text-primary underline underline-offset-2 inline-flex items-center gap-1">Chấm Toạ Độ (ID: {FB_PAGE_ID}) <ExternalLink size={12} /></a>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={runFbSyncNow}
+                disabled={fbSyncing}
+                className="inline-flex items-center gap-2 rounded-full bg-primaryAccessible text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-primaryDark transition-colors disabled:opacity-60"
+              >
+                <RefreshCw size={15} className={fbSyncing ? 'animate-spin' : ''} />
+                {fbSyncing ? 'Đang đồng bộ…' : 'Đồng bộ ngay'}
+              </button>
+            </div>
+
+            <div className="mt-6 grid sm:grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-line bg-beige p-4">
+                <p className={lbl}>Chế độ xử lý bài mới</p>
+                <div className="mt-2 flex rounded-full border border-line bg-white p-1" role="group" aria-label="Chế độ đồng bộ">
+                  <button type="button" onClick={() => setFbSyncSettings({ mode: 'draft' })}
+                    className={`flex-1 rounded-full px-3 py-2 text-[12.5px] font-bold transition-colors ${fbSyncCfg.mode === 'draft' ? 'bg-primaryAccessible text-white' : 'text-meta hover:text-primaryDark'}`}>
+                    Lưu vào Chờ duyệt
+                  </button>
+                  <button type="button" onClick={() => setFbSyncSettings({ mode: 'publish' })}
+                    className={`flex-1 rounded-full px-3 py-2 text-[12.5px] font-bold transition-colors ${fbSyncCfg.mode === 'publish' ? 'bg-primaryAccessible text-white' : 'text-meta hover:text-primaryDark'}`}>
+                    Tự động đăng ngay
+                  </button>
+                </div>
+                <p className="mt-2 text-[12px] text-meta">Mọi bài viết đều tự động chống trùng lặp theo <code>facebook_post_id</code>.</p>
+              </div>
+
+              <div className="rounded-2xl border border-line bg-beige p-4 flex flex-col justify-between">
+                <label className="flex cursor-pointer items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[13.5px] font-bold text-primaryDark">Bật Auto-Sync (Webhook / lịch tự động)</p>
+                    <p className="text-[12px] text-meta">Khi tắt, bài mới từ webhook sẽ chỉ lưu bản nháp.</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={fbSyncCfg.autoSync}
+                    onChange={(e) => setFbSyncSettings({ autoSync: e.target.checked })}
+                    className="h-5 w-5 accent-[#1F6B12] shrink-0"
+                  />
+                </label>
+                <div className="mt-3 border-t border-line pt-2.5 text-[12px] text-meta">
+                  <span>Lần đồng bộ gần nhất: </span>
+                  <b className="text-primaryDark tabular">
+                    {fbSyncCfg.lastSyncedAt ? new Date(fbSyncCfg.lastSyncedAt).toLocaleString('vi-VN') : 'Chưa đồng bộ lần nào'}
+                  </b>
+                </div>
+              </div>
+            </div>
+
+            {fbMessage && (
+              <div className={`mt-4 rounded-2xl border px-4 py-3 text-[13px] font-medium ${fbMessage.kind === 'ok' ? 'bg-[#CCFBF1] border-[#5EEAD4] text-[#0F766E]' : 'bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]'}`}>
+                {fbMessage.text}
+              </div>
+            )}
+            {!fbMessage && fbSyncCfg.lastStatus && (
+              <p className="mt-3 text-[12.5px] text-meta">{fbSyncCfg.lastStatus}</p>
+            )}
+          </div>
+
+          <div className="rounded-3xl border border-line bg-white p-5 sm:p-7 shadow-card">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-serif text-[20px] font-bold text-primaryDark">
+                Bản nháp Facebook chờ duyệt <span className="ml-1 inline-block rounded-full bg-primaryAccessible text-white text-[12px] font-sans font-bold px-2 py-0.5 tabular align-middle">{pendingFbDrafts.length}</span>
+              </h3>
+              <button type="button" onClick={reloadFbDrafts} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-beige px-4 py-2 text-[12px] font-semibold text-primaryDark hover:border-primary">
+                <RefreshCw size={13} /> Tải lại
+              </button>
+            </div>
+            {pendingFbDrafts.length === 0 ? (
+              <p className="mt-4 rounded-2xl border border-dashed border-line bg-beige py-8 text-center text-[13px] text-meta">
+                Chưa có bản nháp Facebook nào đang chờ duyệt.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {pendingFbDrafts.map((row) => (
+                  <div key={row.id} className="flex flex-col sm:flex-row gap-4 rounded-2xl border border-line bg-beige p-4">
+                    <div className="w-full sm:w-[96px] h-[96px] shrink-0 rounded-xl overflow-hidden border border-line bg-white">
+                      {row.post.image ? <SafeImage src={row.post.image} alt="" className="w-full h-full object-cover" ratioClass="aspect-square" /> : <div className="h-full flex items-center justify-center text-[11px] text-meta">Không ảnh</div>}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-primary">ID: {row.post.facebookPostId || row.id} · {row.post.time}</p>
+                      <p className="mt-1 text-[13.5px] leading-relaxed text-ink line-clamp-3">{row.post.caption?.vi}</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <a href={row.post.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3.5 py-1.5 text-[12px] font-semibold text-primaryDark hover:border-primary">
+                          Mở bài gốc <ExternalLink size={12} />
+                        </a>
+                        <button type="button" onClick={() => approveFbDraft(row)} className="rounded-full bg-primaryAccessible text-white px-4 py-1.5 text-[12px] font-semibold hover:bg-primaryDark">
+                          Duyệt & đăng
+                        </button>
+                        <button type="button" onClick={() => rejectFbDraft(row)} className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#991B1B] hover:border-[#FCA5A5]">
+                          Từ chối
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-3xl border border-line bg-white p-5 sm:p-7 shadow-card">
+            <h3 className="inline-flex items-center gap-2 font-serif text-[20px] font-bold text-primaryDark">
+              <Webhook size={19} className="text-primary" /> Webhook dự phòng (n8n / Make)
+            </h3>
+            <p className="mt-1.5 text-[13px] text-meta">
+              Dùng endpoint bảo mật bên dưới để đẩy bài mới từ n8n hoặc Make về hệ thống. Không lộ token Facebook ở phía trình duyệt.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <input readOnly className={inp + ' flex-1 font-mono !text-[12.5px] bg-beige'} value={webhookUrl || 'Chưa cấu hình VITE_SUPABASE_URL'} />
+              {webhookUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(webhookUrl).catch(() => {});
+                    setCopiedWebhook(true);
+                    window.setTimeout(() => setCopiedWebhook(false), 1800);
+                    showToast('Đã sao chép URL Webhook');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-4 py-2.5 text-[12.5px] font-semibold text-primaryDark hover:border-primary"
+                >
+                  {copiedWebhook ? <Check size={14} /> : <Copy size={14} />} {copiedWebhook ? 'Đã chép' : 'Sao chép'}
+                </button>
+              )}
+            </div>
+            <div className="mt-3 rounded-2xl bg-beige border border-line p-4 text-[12px] font-mono text-ink/85 overflow-x-auto">
+              <div>POST {webhookUrl || 'https://<project>.supabase.co/functions/v1/fb-sync?source=webhook'}</div>
+              <div>Header: x-webhook-secret: &lt;ADMIN_WEBHOOK_SECRET&gt;</div>
+              <div className="mt-2">{'Body: { "id": "61582685186613_123", "message": "Nội dung...", "full_picture": "https://...", "permalink_url": "https://www.facebook.com/...", "mode": "draft" }'}</div>
+            </div>
           </div>
         </div>
       )}
