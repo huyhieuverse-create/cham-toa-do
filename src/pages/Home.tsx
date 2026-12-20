@@ -276,12 +276,23 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-bold uppercase tracking-wide">
-                        <span className="inline-flex items-center gap-1 text-primaryDark"><span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: a.category === 'su-kien-van-hoa' ? '#1F6B12' : a.category === 'trien-lam-workshop' ? '#0D5107' : a.category === 'bao-tang' ? '#92CF83' : '#FFFFFF', border: '1px solid #0D5107' }} />{CATEGORY_LABELS[a.category]?.[lang]}</span>
+                        <span className="inline-flex items-center gap-1 text-primaryDark"><span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: a.category === 'su-kien-van-hoa' ? '#1B5E20' : a.category === 'trien-lam-workshop' ? '#C2410C' : a.category === 'bao-tang' ? '#92CF83' : '#FFFFFF', border: '1px solid #0D5107' }} />{CATEGORY_LABELS[a.category]?.[lang]}</span>
                         <span className="text-meta normal-case font-semibold">{COST_LABELS[a.costType]?.[lang]}</span>
                       </p>
                       <h3 className="mt-1 font-sans text-[15px] font-bold leading-snug line-clamp-2 text-ink">{loc(lang, a.title)}</h3>
                       <p className="mt-1 text-[12px] text-meta line-clamp-1">{a.district} · {displayDates(a.dates, lang)} · {loc(lang, a.priceNote)}</p>
-                      <Link to={`/bai-viet/${a.slug}`} className="mt-1.5 inline-block text-[12px] font-bold text-primary hover:text-primaryDark">{lang === 'vi' ? 'Đọc bài chi tiết' : 'Read article'} →</Link>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <Link to={`/bai-viet/${a.slug}`} onClick={(e) => e.stopPropagation()} className="inline-block text-[12px] font-bold text-primary hover:text-primaryDark">{lang === 'vi' ? 'Đọc bài chi tiết' : 'Read article'} →</Link>
+                        <a
+                          href={a.mapsUrl && /^https?:\/\//i.test(a.mapsUrl) ? a.mapsUrl : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.address || loc(lang, a.title))}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-[12px] font-bold text-[#0F766E] hover:text-primaryDark"
+                        >
+                          {lang === 'vi' ? 'Mở Google Maps' : 'Google Maps'} ↗
+                        </a>
+                      </div>
                     </div>
                   </div>
                 ))}

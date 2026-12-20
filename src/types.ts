@@ -84,6 +84,13 @@ export interface FanPost {
   videoUrl?: string;
 }
 
+export interface ReviewComment {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface CommunityReview {
   id: string;
   reviewerName: string;
@@ -93,6 +100,7 @@ export interface CommunityReview {
   title: string;
   content: string;
   createdAt: string;
+  comments?: ReviewComment[];
 }
 
 export interface FbSyncSettings {

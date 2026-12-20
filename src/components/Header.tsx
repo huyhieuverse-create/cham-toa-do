@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Bookmark, Facebook, Menu, X, Send, CalendarDays } from 'lucide-react';
+import { Bookmark, BookOpen, Camera, ChevronDown, Facebook, Menu, MessageSquareHeart, X, Send, CalendarDays } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { t, FB_URL } from '../i18n';
 import { Wordmark } from './Logo';
@@ -66,6 +66,30 @@ export default function Header({ onNavigate, activeTab = 'home' }: { onNavigate?
         ? activeTab
         : 'home';
 
+  const otherSubItems = [
+    {
+      to: '/chuyen-van-hoa',
+      label: lang === 'vi' ? 'Chuyện văn hoá' : 'Cultural Stories',
+      sub: lang === 'vi' ? 'Bộ ảnh & góc nhìn Hà Nội' : 'Photo stories & perspectives',
+      Icon: Camera,
+      active: location.pathname.startsWith('/chuyen-van-hoa') || location.pathname.startsWith('/bo-anh'),
+    },
+    {
+      to: '/cam-nang',
+      label: lang === 'vi' ? 'Cẩm nang' : 'Handbook',
+      sub: lang === 'vi' ? 'Không gian sáng tạo & kinh nghiệm đi' : 'Creative spaces & visitor tips',
+      Icon: BookOpen,
+      active: location.pathname.startsWith('/cam-nang'),
+    },
+    {
+      to: '/review',
+      label: lang === 'vi' ? 'Review / Đánh giá' : 'Reviews',
+      sub: lang === 'vi' ? 'Đọc cảm nhận & gửi đánh giá' : 'Read & submit community reviews',
+      Icon: MessageSquareHeart,
+      active: location.pathname.startsWith('/review'),
+    },
+  ];
+
   const navDot = (active: boolean) =>
     active ? <span className="h-2 w-2 rounded-full bg-[#1B5E20] inline-block shrink-0" aria-hidden="true" /> : null;
 
@@ -94,7 +118,47 @@ export default function Header({ onNavigate, activeTab = 'home' }: { onNavigate?
             <button type="button" onClick={() => go({ kind: 'category', category: 'bao-tang' })} aria-current={currentTab === 'bao-tang' ? 'page' : undefined} className={navBtnCls('bao-tang')}>{navDot(currentTab === 'bao-tang')}{t(lang, 'navMuseums')}</button>
             <button type="button" onClick={() => go({ kind: 'category', category: 'trien-lam-workshop' })} aria-current={currentTab === 'trien-lam-workshop' ? 'page' : undefined} className={navBtnCls('trien-lam-workshop')}>{navDot(currentTab === 'trien-lam-workshop')}{t(lang, 'navExhibitions')}</button>
             <button type="button" onClick={() => go({ kind: 'category', category: 'su-kien-van-hoa' })} aria-current={currentTab === 'su-kien-van-hoa' ? 'page' : undefined} className={navBtnCls('su-kien-van-hoa')}>{navDot(currentTab === 'su-kien-van-hoa')}{t(lang, 'navCulture')}</button>
-            <button type="button" onClick={() => go({ kind: 'category', category: 'khac' })} aria-current={currentTab === 'khac' ? 'page' : undefined} className={navBtnCls('khac')}>{navDot(currentTab === 'khac')}{t(lang, 'navOther')}</button>
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={() => go({ kind: 'category', category: 'khac' })}
+                aria-current={currentTab === 'khac' ? 'page' : undefined}
+                aria-haspopup="true"
+                className={navBtnCls('khac')}
+              >
+                {navDot(currentTab === 'khac')}
+                {t(lang, 'navOther')}
+                <ChevronDown size={13} className="transition-transform duration-150 group-hover:rotate-180 group-focus-within:rotate-180" />
+              </button>
+              <div className="invisible opacity-0 translate-y-1 pointer-events-none group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:pointer-events-auto absolute right-0 top-full pt-2 w-72 z-50 transition-all duration-150">
+                <div className="rounded-2xl border border-line bg-white shadow-lift p-2 space-y-1" role="menu" aria-label={t(lang, 'navOther')}>
+                  {otherSubItems.map(({ to, label, sub, Icon, active }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      role="menuitem"
+                      onClick={() => setMobile(false)}
+                      className={`flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors ${
+                        active ? 'bg-sage/25 text-[#1B5E20]' : 'text-primaryDark hover:bg-beige'
+                      }`}
+                    >
+                      <span className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                        active ? 'border-primary/40 bg-white text-[#1B5E20]' : 'border-line bg-beige2 text-primaryAccessible'
+                      }`}>
+                        <Icon size={15} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5 text-[13.5px] font-bold leading-snug">
+                          {active && <span className="h-1.5 w-1.5 rounded-full bg-[#1B5E20] shrink-0" aria-hidden="true" />}
+                          {label}
+                        </span>
+                        <span className="block text-[11.5px] text-meta leading-snug mt-0.5">{sub}</span>
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
           </nav>
 
           <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2.5">
@@ -130,7 +194,21 @@ export default function Header({ onNavigate, activeTab = 'home' }: { onNavigate?
           <button type="button" onClick={() => go({ kind: 'category', category: 'trien-lam-workshop' })} className={mobileBtnCls('trien-lam-workshop')}>{navDot(currentTab === 'trien-lam-workshop')}{t(lang, 'navExhibitions')}</button>
           <button type="button" onClick={() => go({ kind: 'category', category: 'su-kien-van-hoa' })} className={mobileBtnCls('su-kien-van-hoa')}>{navDot(currentTab === 'su-kien-van-hoa')}{t(lang, 'navCulture')}</button>
           <button type="button" onClick={() => go({ kind: 'category', category: 'khac' })} className={mobileBtnCls('khac')}>{navDot(currentTab === 'khac')}{t(lang, 'navOther')}</button>
-          <Link to="/chuyen-van-hoa" onClick={() => setMobile(false)} className={mobileBtnCls('khac')}>{navDot(location.pathname.startsWith('/chuyen-van-hoa') || location.pathname.startsWith('/bo-anh'))}{t(lang, 'navPhotos')}</Link>
+          <div className="ml-3 pl-3 border-l-2 border-sage/60 space-y-1">
+            {otherSubItems.map(({ to, label, Icon, active }) => (
+              <Link
+                key={to}
+                to={to}
+                onClick={() => setMobile(false)}
+                className={`flex items-center gap-2 rounded-xl px-3 py-2 text-[13.5px] transition-colors ${
+                  active ? 'bg-sage/25 text-[#1B5E20] font-bold' : 'font-semibold text-primaryDark/85 hover:bg-sage/15'
+                }`}
+              >
+                <Icon size={15} className="shrink-0 text-primaryAccessible" />
+                <span>{label}</span>
+              </Link>
+            ))}
+          </div>
           <div className="pt-2 space-y-2.5">
             <a href={FB_URL} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3.5 font-semibold text-primary"><Facebook size={17} /> {t(lang, 'followFb')}</a>
             <button onClick={() => { setMobile(false); setEventOpen(true); }} className="inline-flex items-center gap-2 bg-primary text-white rounded-full px-4 py-2.5 text-[13px] font-semibold"><Send size={15} /> {t(lang, 'submitEvent')}</button>

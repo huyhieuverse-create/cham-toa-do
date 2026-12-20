@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, CalendarDays, MapPin, MessageSquareHeart, PenLine, Send, Star, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, MapPin, MessageSquare, MessageSquareHeart, PenLine, Send, Star, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { loc } from '../i18n';
-import { addCommunityReview } from '../services/contentStore';
-import type { CommunityReview } from '../types';
+import { addCommunityReview, addReviewComment } from '../services/contentStore';
+import type { CommunityReview, ReviewComment } from '../types';
 
 function StarRow({ rating, size = 15 }: { rating: number; size?: number }) {
   return (
@@ -38,7 +38,10 @@ export default function ReviewsPage() {
   const reviews = store.reviews || [];
 
   const [selected, setSelected] = useState<CommunityReview | null>(null);
+  const activeSelected = selected ? (reviews.find((r) => r.id === selected.id) || selected) : null;
   const [formOpen, setFormOpen] = useState(false);
+  const [cmtAuthor, setCmtAuthor] = useState('');
+  const [cmtText, setCmtText] = useState('');
 
   const [reviewerName, setReviewerName] = useState('');
   const [placeChoice, setPlaceChoice] = useState('');
@@ -186,9 +189,16 @@ export default function ReviewsPage() {
                 {rev.content}
               </p>
 
-              <span className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
-                {lang === 'vi' ? 'Đọc chi tiết' : 'Read full review'}
-                <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+              <span className="mt-4 inline-flex items-center justify-between gap-2 w-full">
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
+                  {lang === 'vi' ? 'Đọc chi tiết' : 'Read full review'}
+                  <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+                </span>
+                {(rev.comments?.length || 0) > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-beige2 border border-sage/60 px-2.5 py-0.5 text-[11px] font-bold text-primaryDark tabular">
+                    <MessageSquare size={11} /> {rev.comments!.length}
+                  </span>
+                )}
               </span>
             </motion.button>
           ))}
@@ -197,7 +207,7 @@ export default function ReviewsPage() {
 
       {/* Full Review Detail Modal */}
       <AnimatePresence>
-        {selected && (
+        {activeSelected && (
           <div className="fixed inset-0 z-[72] flex items-end sm:items-center justify-center sm:p-6">
             <motion.div
               initial={{ opacity: 0 }}
@@ -213,7 +223,7 @@ export default function ReviewsPage() {
               transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
               role="dialog"
               aria-modal="true"
-              aria-label={selected.title}
+              aria-label={activeSelected.title}
               className="relative w-full max-w-[580px] max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white border border-line shadow-lift p-6 sm:p-7"
             >
               <button
@@ -227,34 +237,103 @@ export default function ReviewsPage() {
 
               <div className="flex items-center gap-3 pr-10">
                 <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-beige2 border border-sage/60 font-serif text-[17px] font-bold text-primaryDark">
-                  {(selected.reviewerName || 'U').trim().charAt(0).toUpperCase()}
+                  {(activeSelected.reviewerName || 'U').trim().charAt(0).toUpperCase()}
                 </span>
                 <div className="min-w-0">
-                  <p className="font-bold text-[15px] text-ink truncate">{selected.reviewerName}</p>
-                  <p className="text-[12px] text-meta tabular">{fmtDate(selected.createdAt, lang)}</p>
+                  <p className="font-bold text-[15px] text-ink truncate">{activeSelected.reviewerName}</p>
+                  <p className="text-[12px] text-meta tabular">{fmtDate(activeSelected.createdAt, lang)}</p>
                 </div>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                <StarRow rating={selected.rating} size={17} />
-                <span className="text-[12.5px] font-bold text-amber-700 tabular">{selected.rating}/5</span>
+                <StarRow rating={activeSelected.rating} size={17} />
+                <span className="text-[12.5px] font-bold text-amber-700 tabular">{activeSelected.rating}/5</span>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-beige border border-line px-3 py-1 text-[12px] font-semibold text-primaryDark">
                   <MapPin size={12} className="shrink-0 text-primary" />
-                  {selected.placeName}
+                  {activeSelected.placeName}
                 </span>
               </div>
 
               <h2 className="mt-4 font-serif text-[23px] leading-snug font-bold text-primaryDark break-words">
-                {selected.title}
+                {activeSelected.title}
               </h2>
               <p className="mt-3 text-[15px] leading-relaxed text-ink/90 whitespace-pre-line break-words">
-                {selected.content}
+                {activeSelected.content}
               </p>
 
+              {/* Comments thread inside review detail modal */}
+              <div className="mt-6 border-t border-line pt-5">
+                <h3 className="text-[13.5px] font-bold text-primaryDark flex items-center gap-1.5">
+                  <MessageSquare size={15} className="text-primaryAccessible" />
+                  {lang === 'vi' ? 'Bình luận' : 'Comments'}
+                  <span className="text-meta font-semibold tabular">({activeSelected.comments?.length || 0})</span>
+                </h3>
+
+                {(activeSelected.comments?.length || 0) > 0 && (
+                  <div className="mt-3 space-y-2.5">
+                    {activeSelected.comments!.map((c) => (
+                      <div key={c.id} className="rounded-xl border border-line bg-beige/60 px-3.5 py-2.5">
+                        <div className="flex flex-wrap items-center gap-x-2 text-[12px]">
+                          <span className="font-bold text-primaryDark">{c.author}</span>
+                          <span className="text-meta tabular">{fmtDate(c.createdAt, lang)}</span>
+                        </div>
+                        <p className="mt-1 text-[13.5px] text-ink/85 whitespace-pre-line break-words">{c.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!cmtAuthor.trim() || !cmtText.trim()) {
+                      showToast(lang === 'vi' ? 'Vui lòng nhập tên và bình luận' : 'Please enter name and comment');
+                      return;
+                    }
+                    const comment: ReviewComment = {
+                      id: 'cmt-' + Date.now(),
+                      author: cmtAuthor.trim(),
+                      text: cmtText.trim(),
+                      createdAt: new Date().toISOString(),
+                    };
+                    addReviewComment(activeSelected.id, comment);
+                    setCmtAuthor('');
+                    setCmtText('');
+                    showToast(lang === 'vi' ? 'Đã gửi bình luận!' : 'Comment posted!');
+                  }}
+                  className="mt-3 space-y-2"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={cmtAuthor}
+                    onChange={(e) => setCmtAuthor(e.target.value)}
+                    placeholder={lang === 'vi' ? 'Tên của bạn *' : 'Your name *'}
+                    className="w-full rounded-xl border border-line bg-beige/50 px-3.5 py-2 text-[13.5px] text-ink outline-none focus:border-primary focus:bg-white"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={cmtText}
+                      onChange={(e) => setCmtText(e.target.value)}
+                      placeholder={lang === 'vi' ? 'Viết bình luận...' : 'Write a comment...'}
+                      className="w-full rounded-xl border border-line bg-beige/50 px-3.5 py-2 text-[13.5px] text-ink outline-none focus:border-primary focus:bg-white"
+                    />
+                    <button
+                      type="submit"
+                      className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-primaryAccessible text-white px-4 py-2 text-[13px] font-semibold hover:bg-primaryDark transition-colors"
+                    >
+                      <Send size={13} /> {lang === 'vi' ? 'Gửi' : 'Send'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
               <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-line pt-4">
-                {selected.articleSlug && store.articles.some((a) => a.slug === selected.articleSlug) && (
+                {activeSelected.articleSlug && store.articles.some((a) => a.slug === activeSelected.articleSlug) && (
                   <Link
-                    to={`/bai-viet/${selected.articleSlug}`}
+                    to={`/bai-viet/${activeSelected.articleSlug}`}
                     onClick={() => setSelected(null)}
                     className="inline-flex items-center gap-1.5 rounded-full bg-primaryAccessible text-white px-5 py-2.5 text-[13px] font-semibold hover:bg-primaryDark transition-colors"
                   >

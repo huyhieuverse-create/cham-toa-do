@@ -15,7 +15,7 @@ export function PhotoEssaysSection({ limit }: { limit?: number }) {
     <section className="mx-auto max-w-7xl px-4 sm:px-6 py-14">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-primary pb-4">
         <div>
-          <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.28em] text-accent"><Camera size={14} /> Photo Essay</p>
+          <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.28em] text-accent"><Camera size={14} /> {lang === 'vi' ? 'Chuyện văn hoá' : 'Cultural Stories'}</p>
           <h2 className="mt-2 font-brand text-[34px] sm:text-[40px] leading-none text-primaryDark">{stext(S, lang, 'photoEssaysTitle', 'photoEssaysTitle')}</h2>
           <p className="mt-1.5 text-[14px] text-meta max-w-2xl">{stext(S, lang, 'photoEssaysSub', 'photoEssaysSub')}</p>
         </div>
@@ -75,46 +75,59 @@ export function FanpageFeed() {
         </div>
 
         {store.fanPosts.length === 0 ? (
-          <div className="mt-8 grid lg:grid-cols-12 gap-6 items-stretch">
-            <div className="lg:col-span-6 rounded-3xl border border-line bg-white p-4 sm:p-5 shadow-card overflow-hidden flex justify-center">
-              <iframe
-                title={lang === 'vi' ? 'Fanpage chính thức Chấm Toạ Độ' : 'Official Cham Toa Do Facebook Fanpage'}
-                src="https://www.facebook.com/plugins/page.php?href=https%3A%2F%2Fwww.facebook.com%2Fprofile.php%3Fid%3D61582685186613&tabs=timeline&width=500&height=520&small_header=false&adapt_container_width=true&hide_cover=false&show_facepile=true"
-                width="500"
-                height="520"
-                className="w-full max-w-[500px] border-0 rounded-2xl overflow-hidden bg-beige"
-                scrolling="no"
-                frameBorder="0"
-                allowFullScreen={true}
-                allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-                loading="lazy"
-              />
-            </div>
-            <div className="lg:col-span-6 rounded-3xl border border-line bg-white p-6 sm:p-8 shadow-card flex flex-col justify-center">
+          <div className="mt-8 rounded-3xl border border-line bg-white p-6 sm:p-8 lg:p-10 shadow-card grid lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7">
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
                 <Facebook size={24} />
               </span>
               <h3 className="mt-5 font-brand text-[28px] sm:text-[32px] leading-tight text-primaryDark">
                 {lang === 'vi' ? 'Kết nối trực tiếp với Fanpage Chấm Toạ Độ' : 'Connect directly with Cham Toa Do on Facebook'}
               </h3>
-              <p className="mt-3 text-[14.5px] leading-relaxed text-meta max-w-lg">
+              <p className="mt-3 text-[14.5px] leading-relaxed text-meta max-w-xl">
                 {lang === 'vi'
-                  ? 'Các bài đăng mới nhất được hiển thị trực tiếp từ Fanpage chính thức. Bạn có thể mở Facebook để xem trọn bộ ảnh, lịch sự kiện và nhắn tin nhanh cho đội ngũ biên tập.'
-                  : 'Latest updates load directly from our official Facebook Fanpage. Open Facebook to explore full posts, event reminders and message our editorial team.'}
+                  ? 'Các bài đăng mới nhất, lịch sự kiện tuần và những bộ ảnh văn hoá Hà Nội được cập nhật trực tiếp trên Fanpage chính thức của Chấm Toạ Độ. Nhấn mở Facebook để theo dõi trọn vẹn và trò chuyện cùng đội ngũ biên tập.'
+                  : 'Latest posts, weekly event updates and Hanoi cultural photo stories are published on the official Cham Toa Do Facebook Fanpage. Open Facebook to explore and chat with our editorial team.'}
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <a href={FB_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-primaryAccessible text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-primaryDark transition-colors">
                   <Facebook size={16} /> {lang === 'vi' ? 'Mở Fanpage Chấm Toạ Độ' : 'Open Cham Toa Do Fanpage'}
                 </a>
                 <Link to="/chuyen-van-hoa" className="inline-flex items-center gap-2 rounded-full border border-sage/70 bg-beige px-5 py-3 text-[13.5px] font-semibold text-primaryDark hover:border-primary transition-colors">
-                  <Camera size={16} /> {t(lang, 'navPhotos')}
+                  <Camera size={16} /> {lang === 'vi' ? 'Chuyện văn hoá' : 'Cultural Stories'}
                 </Link>
               </div>
-              <p className="mt-5 text-[12px] text-meta">
-                {lang === 'vi'
-                  ? 'Ghi chú: nếu trình duyệt chặn khung nhúng mạng xã hội, nhấn nút Mở Fanpage ở trên để xem bài viết thật.'
-                  : 'Note: if your browser blocks social embeds, click Open Fanpage above to view live posts.'}
-              </p>
+            </div>
+
+            <div className="lg:col-span-5 rounded-2xl border border-sage/60 bg-gradient-to-br from-[#F5F8EC] to-[#E6F1D6] p-5 sm:p-6">
+              <div className="flex items-center gap-3 pb-4 border-b border-sage/50">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primaryAccessible text-white font-brand text-[20px]">
+                  C
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-[15px] text-primaryDark truncate">Chấm Toạ Độ</p>
+                  <p className="text-[12px] text-meta truncate">
+                    {lang === 'vi' ? 'Fanpage chính thức · Facebook' : 'Official Fanpage · Facebook'}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 space-y-2.5">
+                {[
+                  lang === 'vi' ? 'Lịch triển lãm & sự kiện mới nhất trong tuần' : 'Weekly exhibitions & cultural events',
+                  lang === 'vi' ? 'Góc ảnh & phóng sự văn hoá Thủ đô' : 'Photo stories & Hanoi cultural highlights',
+                  lang === 'vi' ? 'Nhắn tin đề xuất địa điểm cùng biên tập viên' : 'Message editors to suggest a new spot',
+                ].map((item) => (
+                  <a
+                    key={item}
+                    href={FB_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-sage/50 bg-white/90 px-4 py-3 text-[13.5px] font-semibold text-primaryDark hover:border-primary hover:bg-white transition-colors"
+                  >
+                    <span className="min-w-0">{item}</span>
+                    <span className="shrink-0 text-primaryAccessible" aria-hidden="true">↗</span>
+                  </a>
+                ))}
+              </div>
             </div>
           </div>
         ) : (

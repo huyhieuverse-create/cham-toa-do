@@ -1,12 +1,14 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Bookmark, Camera, Clock, ExternalLink, Facebook, Film, Link2, MapPin, Share2, Tag, Ticket, CalendarDays, Compass } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, Camera, Clock, ExternalLink, Facebook, Film, Link2, MapPin, MessageSquare, Send, Share2, Star, Tag, Ticket, CalendarDays, Compass } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { loc, t, FB_URL, displayDates } from '../i18n';
 import { SafeImage } from '../components/Logo';
 import { Badges, BookmarkBtn, ArticleCard } from '../components/Hero';
 import { isVideoMedia } from '../services/mediaStorage';
-import type { Article, LocalizedText } from '../types';
+import { addCommunityReview, addReviewComment } from '../services/contentStore';
+import type { Article, CommunityReview, LocalizedText, ReviewComment } from '../types';
 
 function renderRich(text: string) {
   return text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g).map((seg, i) => {
@@ -220,6 +222,8 @@ export default function ArticleDetail() {
             ))}
             <a href={FB_URL} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-2 text-[12.5px] font-bold text-primary hover:text-accent"><Facebook size={15} /> {t(lang, 'followFb')}</a>
           </div>
+
+          <ArticleReviewsSection article={a} />
         </article>
 
         <aside className="hidden lg:block lg:col-span-4 sticky top-[190px]">
@@ -234,5 +238,275 @@ export default function ArticleDetail() {
         </div>
       </section>
     </main>
+  );
+}
+
+function fmtReviewDate(iso: string, lang: string): string {
+  try {
+    return new Date(iso).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function ArticleReviewsSection({ article }: { article: Article }) {
+  const { lang, store, showToast } = useApp();
+  const titleVi = article.title.vi.trim().toLowerCase();
+  const titleEn = article.title.en.trim().toLowerCase();
+  const articleReviews = (store.reviews || []).filter(
+    (r) =>
+      r.articleSlug === article.slug ||
+      r.placeName.trim().toLowerCase() === titleVi ||
+      r.placeName.trim().toLowerCase() === titleEn,
+  );
+  const avgRating = articleReviews.length
+    ? (articleReviews.reduce((acc, r) => acc + (r.rating || 5), 0) / articleReviews.length).toFixed(1)
+    : null;
+
+  const [rating, setRating] = useState(5);
+  const [reviewerName, setReviewerName] = useState('');
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
+  const [replyAuthor, setReplyAuthor] = useState('');
+  const [replyText, setReplyText] = useState('');
+
+  const submitReview = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewerName.trim() || !content.trim()) {
+      showToast(lang === 'vi' ? 'Vui lòng nhập tên và nội dung đánh giá' : 'Please enter your name and comment');
+      return;
+    }
+    const review: CommunityReview = {
+      id: 'rev-' + Date.now(),
+      reviewerName: reviewerName.trim(),
+      placeName: loc(lang, article.title),
+      articleSlug: article.slug,
+      rating,
+      title: title.trim() || (lang === 'vi' ? `Cảm nhận về ${loc(lang, article.title)}` : `Thoughts on ${loc(lang, article.title)}`),
+      content: content.trim(),
+      createdAt: new Date().toISOString(),
+      comments: [],
+    };
+    addCommunityReview(review);
+    setReviewerName('');
+    setTitle('');
+    setContent('');
+    setRating(5);
+    showToast(lang === 'vi' ? 'Đã gửi đánh giá & bình luận của bạn!' : 'Your review & comment have been posted!');
+  };
+
+  const submitReply = (e: React.FormEvent, reviewId: string) => {
+    e.preventDefault();
+    if (!replyAuthor.trim() || !replyText.trim()) {
+      showToast(lang === 'vi' ? 'Vui lòng nhập tên và nội dung bình luận' : 'Please enter your name and reply');
+      return;
+    }
+    const comment: ReviewComment = {
+      id: 'cmt-' + Date.now(),
+      author: replyAuthor.trim(),
+      text: replyText.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    addReviewComment(reviewId, comment);
+    setReplyAuthor('');
+    setReplyText('');
+    setReplyOpenId(null);
+    showToast(lang === 'vi' ? 'Đã gửi bình luận!' : 'Comment posted!');
+  };
+
+  const inp = 'w-full rounded-xl border border-line bg-beige/60 px-3.5 py-2.5 text-[14px] text-ink outline-none focus:border-primary focus:bg-white transition-colors';
+
+  return (
+    <section id="danh-gia" className="mt-10 rounded-3xl border border-line bg-white p-5 sm:p-7 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+        <div>
+          <h2 className="font-serif text-[23px] font-bold text-primaryDark flex items-center gap-2.5">
+            <MessageSquare size={21} className="text-primaryAccessible" />
+            {lang === 'vi' ? 'Đánh giá & Bình luận' : 'Reviews & Comments'}
+          </h2>
+          <p className="mt-1 text-[13px] text-meta flex flex-wrap items-center gap-2">
+            {avgRating ? (
+              <>
+                <span className="inline-flex items-center gap-1 font-bold text-amber-700 tabular">
+                  <Star size={14} className="fill-amber-400 text-amber-500" /> {avgRating}/5
+                </span>
+                <span>·</span>
+              </>
+            ) : null}
+            <span className="tabular">
+              {articleReviews.length} {lang === 'vi' ? 'lượt đánh giá' : 'reviews'}
+            </span>
+          </p>
+        </div>
+        <Link
+          to="/review"
+          className="inline-flex items-center gap-1.5 rounded-full border border-sage/70 bg-beige px-4 py-2 text-[12.5px] font-bold text-primaryDark hover:border-primary transition-colors"
+        >
+          {lang === 'vi' ? 'Xem tất cả đánh giá' : 'All reviews'} <ArrowRight size={13} />
+        </Link>
+      </div>
+
+      {/* Inline review & comment form */}
+      <form onSubmit={submitReview} className="mt-5 rounded-2xl border border-sage/50 bg-beige2/50 p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[13.5px] font-bold text-primaryDark">
+            {lang === 'vi' ? 'Chia sẻ đánh giá của bạn' : 'Share your review'}
+          </p>
+          <div className="inline-flex items-center gap-1" role="radiogroup" aria-label={lang === 'vi' ? 'Chấm điểm sao' : 'Star rating'}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setRating(n)}
+                aria-label={`${n} ${lang === 'vi' ? 'sao' : 'stars'}`}
+                className="p-0.5 transition-transform hover:scale-110"
+              >
+                <Star size={20} className={n <= rating ? 'fill-amber-400 text-amber-500' : 'text-line'} />
+              </button>
+            ))}
+            <span className="ml-1.5 text-[12.5px] font-bold text-amber-700 tabular">{rating}/5</span>
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-3">
+          <input
+            type="text"
+            required
+            value={reviewerName}
+            onChange={(e) => setReviewerName(e.target.value)}
+            placeholder={lang === 'vi' ? 'Tên của bạn *' : 'Your name *'}
+            className={inp}
+          />
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={lang === 'vi' ? 'Tiêu đề ngắn (không bắt buộc)' : 'Short title (optional)'}
+            className={inp}
+          />
+        </div>
+        <textarea
+          required
+          rows={3}
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          placeholder={lang === 'vi' ? 'Chia sẻ cảm nhận, trải nghiệm hoặc mẹo nhỏ cho người đi sau...' : 'Share your thoughts, experience or tips for future visitors...'}
+          className={inp}
+        />
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            className="inline-flex items-center gap-2 rounded-full bg-primaryAccessible text-white px-5 py-2.5 text-[13px] font-semibold hover:bg-primaryDark transition-colors"
+          >
+            <Send size={14} /> {lang === 'vi' ? 'Gửi đánh giá & bình luận' : 'Post review & comment'}
+          </button>
+        </div>
+      </form>
+
+      {/* Review list with threaded comments */}
+      {articleReviews.length === 0 ? (
+        <p className="mt-5 text-[13.5px] text-meta text-center py-4">
+          {lang === 'vi'
+            ? 'Chưa có đánh giá nào cho địa điểm này. Hãy là người đầu tiên để lại cảm nhận!'
+            : 'No reviews for this place yet. Be the first to leave your thoughts!'}
+        </p>
+      ) : (
+        <div className="mt-6 space-y-5">
+          {articleReviews.map((rev) => {
+            const comments = rev.comments || [];
+            const isOpen = replyOpenId === rev.id;
+            return (
+              <div key={rev.id} className="rounded-2xl border border-line bg-beige/30 p-4 sm:p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-beige2 border border-sage/60 font-serif font-bold text-primaryDark">
+                      {(rev.reviewerName || 'U').trim().charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-bold text-ink truncate">{rev.reviewerName}</p>
+                      <p className="text-[11.5px] text-meta tabular">{fmtReviewDate(rev.createdAt, lang)}</p>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-0.5 shrink-0" aria-label={`${rev.rating}/5`}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Star key={n} size={13} className={n <= rev.rating ? 'fill-amber-400 text-amber-500' : 'text-line'} />
+                    ))}
+                  </span>
+                </div>
+
+                <h3 className="mt-3 font-serif text-[16.5px] font-bold text-primaryDark break-words">{rev.title}</h3>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-ink/90 whitespace-pre-line break-words">{rev.content}</p>
+
+                {/* Replies */}
+                {comments.length > 0 && (
+                  <div className="mt-4 ml-2 pl-3.5 border-l-2 border-sage/70 space-y-2.5">
+                    {comments.map((c) => (
+                      <div key={c.id} className="rounded-xl bg-white border border-line px-3.5 py-2.5">
+                        <div className="flex flex-wrap items-center gap-x-2 text-[12px]">
+                          <span className="font-bold text-primaryDark">{c.author}</span>
+                          <span className="text-meta tabular">{fmtReviewDate(c.createdAt, lang)}</span>
+                        </div>
+                        <p className="mt-1 text-[13.5px] text-ink/85 whitespace-pre-line break-words">{c.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-3 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplyOpenId(isOpen ? null : rev.id);
+                      setReplyAuthor('');
+                      setReplyText('');
+                    }}
+                    className="inline-flex items-center gap-1.5 text-[12px] font-bold text-primary hover:text-primaryDark transition-colors"
+                  >
+                    <MessageSquare size={13} />
+                    {isOpen
+                      ? (lang === 'vi' ? 'Huỷ trả lời' : 'Cancel reply')
+                      : (lang === 'vi' ? `Bình luận / Trả lời${comments.length ? ` (${comments.length})` : ''}` : `Reply${comments.length ? ` (${comments.length})` : ''}`)}
+                  </button>
+                </div>
+
+                {isOpen && (
+                  <form onSubmit={(e) => submitReply(e, rev.id)} className="mt-3 ml-2 pl-3.5 border-l-2 border-primary/50 space-y-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={replyAuthor}
+                      onChange={(e) => setReplyAuthor(e.target.value)}
+                      placeholder={lang === 'vi' ? 'Tên của bạn *' : 'Your name *'}
+                      className={inp}
+                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        placeholder={lang === 'vi' ? 'Viết bình luận trả lời...' : 'Write a reply...'}
+                        className={inp}
+                      />
+                      <button
+                        type="submit"
+                        className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-primaryAccessible text-white px-4 py-2 text-[13px] font-semibold hover:bg-primaryDark transition-colors"
+                      >
+                        <Send size={13} /> {lang === 'vi' ? 'Gửi' : 'Send'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }

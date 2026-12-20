@@ -1,4 +1,4 @@
-import type { StoreData, Article, CommunityReview, PhotoEssay, FanPost, SiteSettings, FbSyncSettings } from '../types';
+import type { StoreData, Article, CommunityReview, ReviewComment, PhotoEssay, FanPost, SiteSettings, FbSyncSettings } from '../types';
 import { seedStore, defaultSettings } from '../data/seed';
 import { cloudEnabled, fetchStoreRow, pushStoreRow, insertSubmission, fetchSubmissions, updateSubmissionStatus, getAccessToken } from './supabase';
 import { ARTICLE_COORDS } from '../data/geo';
@@ -12,6 +12,7 @@ const KEY = 'chamtoado.store.v1';
 const BOOKMARK_KEY = 'chamtoado.bookmarks.v1';
 const SUBMISSIONS_KEY = 'chamtoado.submissions.v1';
 const REVIEWS_LOCAL_KEY = 'chamtoado.reviews.v1';
+const REVIEW_COMMENTS_LOCAL_KEY = 'chamtoado.review_comments.v1';
 
 type Listener = () => void;
 let cache: StoreData | null = null;
@@ -133,15 +134,20 @@ function migrateStore(p: StoreData): StoreData {
   if (!Array.isArray(p.photoEssays)) p.photoEssays = [];
   if (!p.announcement) p.announcement = freshSeed.announcement;
   if (!p.fbSync) p.fbSync = { autoSync: false, mode: 'draft', lastSyncedAt: null };
-  // Merge seeded / store reviews with any locally submitted visitor reviews
+  // Merge seeded / store reviews with any locally submitted visitor reviews & comments
   const baseReviews = Array.isArray(p.reviews) ? p.reviews : (freshSeed.reviews || []);
   const localReviews = getLocalReviews();
+  const localCommentsMap = getLocalReviewComments();
   const seenRev = new Set<string>();
   p.reviews = [...localReviews, ...baseReviews]
     .filter((r) => {
       if (!r || !r.id || seenRev.has(r.id)) return false;
       seenRev.add(r.id);
       return true;
+    })
+    .map((r) => {
+      const mergedComments = mergeComments(r.comments || [], localCommentsMap[r.id] || []);
+      return mergedComments.length ? { ...r, comments: mergedComments } : r;
     })
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 
@@ -295,6 +301,46 @@ export function importJSON(json: string): boolean {
 }
 
 /* ------- community reviews ------- */
+export function getLocalReviewComments(): Record<string, ReviewComment[]> {
+  try {
+    const v = JSON.parse(localStorage.getItem(REVIEW_COMMENTS_LOCAL_KEY) || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+function mergeComments(a: ReviewComment[], b: ReviewComment[]): ReviewComment[] {
+  const seen = new Set<string>();
+  return [...a, ...b]
+    .filter((c) => {
+      if (!c || !c.id || seen.has(c.id)) return false;
+      seen.add(c.id);
+      return true;
+    })
+    .sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
+}
+export function addReviewComment(reviewId: string, comment: ReviewComment) {
+  const map = getLocalReviewComments();
+  const existingLocal = Array.isArray(map[reviewId]) ? map[reviewId] : [];
+  map[reviewId] = mergeComments(existingLocal, [comment]);
+  try { localStorage.setItem(REVIEW_COMMENTS_LOCAL_KEY, JSON.stringify(map)); } catch { /* quota */ }
+
+  const s = load();
+  const nextReviews = (s.reviews || []).map((r) =>
+    r.id === reviewId ? { ...r, comments: mergeComments(r.comments || [], [comment]) } : r,
+  );
+  cache = { ...s, reviews: nextReviews };
+  save();
+
+  if (cloudEnabled()) {
+    insertSubmission({
+      id: comment.id,
+      kind: 'review_comment',
+      status: 'pending',
+      payload: { reviewId, comment },
+    }).catch(() => {});
+  }
+}
 export function getLocalReviews(): CommunityReview[] {
   try {
     const v = JSON.parse(localStorage.getItem(REVIEWS_LOCAL_KEY) || '[]');
