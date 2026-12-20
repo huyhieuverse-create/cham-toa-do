@@ -84,6 +84,17 @@ export interface FanPost {
   videoUrl?: string;
 }
 
+export interface CommunityReview {
+  id: string;
+  reviewerName: string;
+  placeName: string;
+  articleSlug?: string;
+  rating: number;
+  title: string;
+  content: string;
+  createdAt: string;
+}
+
 export interface FbSyncSettings {
   autoSync: boolean;
   mode: 'publish' | 'draft';
@@ -119,6 +130,7 @@ export interface StoreData {
   articles: Article[];
   photoEssays: PhotoEssay[];
   fanPosts: FanPost[];
+  reviews?: CommunityReview[];
   announcement: Announcement;
   settings: SiteSettings;
   fbSync?: FbSyncSettings;

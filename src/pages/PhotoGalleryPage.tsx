@@ -21,9 +21,17 @@ export default function PhotoGalleryPage() {
   if (selected) {
     return (
       <main className="mx-auto max-w-7xl px-4 sm:px-6 py-8 pb-20">
-        <button onClick={() => setSelectedSlug(null)} className="inline-flex items-center gap-2 text-[12.5px] font-bold uppercase tracking-wider text-accent hover:text-primary transition-colors"><ArrowLeft size={15} /> {t(lang, 'viewAllPhotos')}</button>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link to="/?category=khac" className="inline-flex items-center gap-1.5 text-[12.5px] font-bold uppercase tracking-wider text-meta hover:text-primary transition-colors">
+            <ArrowLeft size={15} /> {lang === 'vi' ? 'Quay lại mục Khác' : 'Back to Other'}
+          </Link>
+          <span className="text-line">/</span>
+          <button onClick={() => setSelectedSlug(null)} className="inline-flex items-center gap-2 text-[12.5px] font-bold uppercase tracking-wider text-accent hover:text-primary transition-colors">
+            {t(lang, 'viewAllPhotos')}
+          </button>
+        </div>
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="mt-6 max-w-3xl">
-          <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.26em] text-accent"><Camera size={14} /> Photo Essay · {selected.date}</p>
+          <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.26em] text-accent"><Camera size={14} /> {lang === 'vi' ? 'Chuyện văn hoá' : 'Cultural Stories'} · {selected.date}</p>
           <h1 className="mt-3 font-serif text-[30px] sm:text-[40px] leading-tight font-bold text-primary">{loc(lang, selected.title)}</h1>
           <p className="mt-3 text-[15.5px] leading-relaxed text-meta">{loc(lang, selected.excerpt)}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -53,9 +61,14 @@ export default function PhotoGalleryPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 sm:px-6 py-10 pb-20">
-      <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.28em] text-accent"><Camera size={14} /> Photo Essay</p>
-      <h1 className="mt-3 font-brand text-[36px] sm:text-[44px] leading-[1.05] font-normal text-primaryDark">{t(lang, 'photoEssaysTitle')}</h1>
-      <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-meta">{t(lang, 'photoEssaysSub')}</p>
+      <Link to="/?category=khac" className="mb-5 inline-flex items-center gap-2 text-[12.5px] font-bold uppercase tracking-wider text-accent hover:text-primary transition-colors">
+        <ArrowLeft size={15} /> {lang === 'vi' ? 'Quay lại mục Khác' : 'Back to Other'}
+      </Link>
+      <div>
+        <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.28em] text-accent"><Camera size={14} /> {lang === 'vi' ? 'Chuyện văn hoá' : 'Cultural Stories'}</p>
+        <h1 className="mt-3 font-brand text-[36px] sm:text-[44px] leading-[1.05] font-normal text-primaryDark">{lang === 'vi' ? 'Chuyện văn hoá' : 'Cultural Stories'}</h1>
+        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-meta">{t(lang, 'photoEssaysSub')}</p>
+      </div>
 
       {store.photoEssays.length === 0 ? (
         <div className="mt-10 rounded-3xl border border-dashed border-sage/70 bg-white px-6 py-16 text-center shadow-card">
@@ -63,15 +76,15 @@ export default function PhotoGalleryPage() {
             <Camera size={28} />
           </span>
           <h2 className="mt-5 font-serif text-[22px] font-bold text-primaryDark">
-            {lang === 'vi' ? 'Nội dung bộ ảnh đang được tổng hợp' : 'Photo stories are being curated'}
+            {lang === 'vi' ? 'Nội dung Chuyện văn hoá đang được tổng hợp' : 'Cultural stories are being curated'}
           </h2>
           <p className="mt-2 max-w-md mx-auto text-[14.5px] leading-relaxed text-meta">
             {lang === 'vi'
-              ? 'Nội dung bộ ảnh đang được tổng hợp và sẽ sớm ra mắt với hình ảnh thực tế do đội ngũ Chấm Toạ Độ thực hiện.'
-              : 'Our photo stories are being compiled and will launch soon with real photography from the Cham Toa Do team.'}
+              ? 'Các câu chuyện văn hoá và bộ ảnh thực tế do đội ngũ Chấm Toạ Độ thực hiện sẽ sớm ra mắt tại đây.'
+              : 'Cultural stories and real photography curated by Cham Toa Do will launch here soon.'}
           </p>
-          <Link to="/" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primaryAccessible text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-primaryDark transition-colors">
-            <ArrowLeft size={16} /> {t(lang, 'backHome').replace(/^←\s*/, '')}
+          <Link to="/?category=khac" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primaryAccessible text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-primaryDark transition-colors">
+            <ArrowLeft size={16} /> {lang === 'vi' ? 'Quay lại mục Khác' : 'Back to Other'}
           </Link>
         </div>
       ) : (
@@ -93,7 +106,7 @@ export default function PhotoGalleryPage() {
                 </button>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-meta line-clamp-3">{loc(lang, e.excerpt)}</p>
                 <div className="mt-4 flex gap-2">
-                  <button onClick={() => setSelectedSlug(e.slug)} className="rounded-full bg-primary text-white px-4 py-2 text-[12.5px] font-semibold hover:bg-accent transition-colors">{lang === 'vi' ? 'Xem bộ ảnh' : 'View story'}</button>
+                  <button onClick={() => setSelectedSlug(e.slug)} className="rounded-full bg-primary text-white px-4 py-2 text-[12.5px] font-semibold hover:bg-accent transition-colors">{lang === 'vi' ? 'Xem chi tiết' : 'View story'}</button>
                   <button onClick={() => openLightbox(e.gallery, 0, loc(lang, e.title))} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent transition-colors inline-flex items-center gap-1.5"><Maximize2 size={13} /> Lightbox</button>
                 </div>
               </div>

@@ -1,4 +1,4 @@
-import type { StoreData, Article, PhotoEssay, FanPost, SiteSettings, FbSyncSettings } from '../types';
+import type { StoreData, Article, CommunityReview, PhotoEssay, FanPost, SiteSettings, FbSyncSettings } from '../types';
 import { seedStore, defaultSettings } from '../data/seed';
 import { cloudEnabled, fetchStoreRow, pushStoreRow, insertSubmission, fetchSubmissions, updateSubmissionStatus, getAccessToken } from './supabase';
 import { ARTICLE_COORDS } from '../data/geo';
@@ -11,6 +11,7 @@ import { ARTICLE_COORDS } from '../data/geo';
 const KEY = 'chamtoado.store.v1';
 const BOOKMARK_KEY = 'chamtoado.bookmarks.v1';
 const SUBMISSIONS_KEY = 'chamtoado.submissions.v1';
+const REVIEWS_LOCAL_KEY = 'chamtoado.reviews.v1';
 
 type Listener = () => void;
 let cache: StoreData | null = null;
@@ -95,15 +96,23 @@ function migrateStore(p: StoreData): StoreData {
     heroHeadline: [
       'Chấm Toạ Độ — Bản đồ bảo tàng & trải nghiệm văn hoá Hà Nội',
       'Chấm Toạ Độ — Cẩm nang số du lịch văn hoá Hà Nội',
+      'CHẤM TOẠ ĐỘ, CẨM NANG SỐ DU LỊCH VĂN HOÁ HÀ NỘI',
       'Cham Toa Do — Hanoi Museum & Cultural Experience Map',
+      'CHAM TOA DO, DIGITAL CULTURAL HANDBOOK FOR HANOI',
     ],
     heroSubtitle: [
       'Tổng hợp thông tin bảo tàng, lịch triển lãm mới nhất và những không gian nghệ thuật — giải trí đáng ghé thăm tại Thủ đô.',
       'Museums, the latest exhibition calendar and art & leisure spaces worth visiting in the capital — all in one elegant guide.',
     ],
+    photoEssaysTitle: [
+      'Bộ ảnh & Góc nhìn',
+      'Photo Essays & Views',
+    ],
     photoEssaysSub: [
       'Những visual story về kiến trúc bảo tàng, không gian triển lãm và góc Hà Nội đẹp nhất — nhấp để xem trọn bộ ảnh.',
+      'Những visual story về kiến trúc bảo tàng, không gian triển lãm và góc Hà Nội đẹp nhất, nhấp để xem trọn bộ ảnh.',
       'Visual stories of museum architecture, exhibition spaces and Hanoi’s most beautiful corners — click to open the full gallery.',
+      'Visual stories of museum architecture, exhibition spaces and Hanoi’s most beautiful corners, click to open the full gallery.',
     ],
     fanSub: [
       'Khoảnh khắc văn hoá Hà Nội trên fanpage — qua ống kính cộng đồng yêu Thủ đô.',
@@ -124,6 +133,17 @@ function migrateStore(p: StoreData): StoreData {
   if (!Array.isArray(p.photoEssays)) p.photoEssays = [];
   if (!p.announcement) p.announcement = freshSeed.announcement;
   if (!p.fbSync) p.fbSync = { autoSync: false, mode: 'draft', lastSyncedAt: null };
+  // Merge seeded / store reviews with any locally submitted visitor reviews
+  const baseReviews = Array.isArray(p.reviews) ? p.reviews : (freshSeed.reviews || []);
+  const localReviews = getLocalReviews();
+  const seenRev = new Set<string>();
+  p.reviews = [...localReviews, ...baseReviews]
+    .filter((r) => {
+      if (!r || !r.id || seenRev.has(r.id)) return false;
+      seenRev.add(r.id);
+      return true;
+    })
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 
   if ((p.version || 0) < 4) {
     // #14: remove legacy seeded placeholder photo essays while keeping any custom user-created essays
@@ -272,6 +292,54 @@ export function importJSON(json: string): boolean {
     if (!p || !Array.isArray(p.articles)) return false;
     cache = migrateStore(p); save(); return true;
   } catch { return false; }
+}
+
+/* ------- community reviews ------- */
+export function getLocalReviews(): CommunityReview[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(REVIEWS_LOCAL_KEY) || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+export function addCommunityReview(review: CommunityReview) {
+  const local = [review, ...getLocalReviews().filter((r) => r.id !== review.id)];
+  try { localStorage.setItem(REVIEWS_LOCAL_KEY, JSON.stringify(local)); } catch { /* quota */ }
+  const s = load();
+  const merged = [review, ...(s.reviews || []).filter((r) => r.id !== review.id)];
+  cache = { ...s, reviews: merged };
+  save();
+  if (cloudEnabled()) {
+    insertSubmission({ id: review.id, kind: 'review', status: 'pending', payload: review }).catch(() => {});
+  }
+}
+export function deleteCommunityReview(id: string) {
+  const local = getLocalReviews().filter((r) => r.id !== id);
+  try { localStorage.setItem(REVIEWS_LOCAL_KEY, JSON.stringify(local)); } catch { /* quota */ }
+  const s = load();
+  cache = { ...s, reviews: (s.reviews || []).filter((r) => r.id !== id) };
+  save();
+}
+export function upsertCommunityReview(review: CommunityReview) {
+  const s = load();
+  const list = s.reviews || [];
+  const i = list.findIndex((r) => r.id === review.id);
+  const next = i >= 0 ? list.map((r, idx) => (idx === i ? review : r)) : [review, ...list];
+  cache = { ...s, reviews: next.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) };
+  save();
+}
+export async function fetchCloudReviewSubmissions(): Promise<{ id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; review: CommunityReview }[]> {
+  if (!cloudEnabled()) return [];
+  const rows = await fetchSubmissions();
+  return rows
+    .filter((r) => r.kind === 'review' && r.payload && typeof r.payload === 'object')
+    .map((r) => ({
+      id: r.id,
+      status: (r.status as 'pending' | 'approved' | 'rejected') || 'pending',
+      createdAt: r.created_at,
+      review: r.payload as CommunityReview,
+    }));
 }
 
 /* ------- bookmarks ------- */

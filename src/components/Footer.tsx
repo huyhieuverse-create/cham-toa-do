@@ -224,7 +224,7 @@ export function Footer({ onNavigate }: { onNavigate?: (s: NavSignal) => void }) 
             <li><button onClick={() => onNavigate?.({ kind: 'ongoing' })} className="hover:text-sage transition-colors">{t(lang, 'ctaExplore')}</button></li>
             <li><button onClick={() => onNavigate?.({ kind: 'category', category: 'bao-tang' })} className="hover:text-sage transition-colors">{t(lang, 'ctaDirectory')}</button></li>
             <li><button onClick={() => onNavigate?.({ kind: 'category', category: 'su-kien-van-hoa' })} className="hover:text-sage transition-colors">{t(lang, 'navCulture')}</button></li>
-            <li><Link to="/bo-anh" className="hover:text-sage transition-colors">{t(lang, 'photoEssaysTitle')}</Link></li>
+            <li><Link to="/chuyen-van-hoa" className="hover:text-sage transition-colors">{t(lang, 'photoEssaysTitle')}</Link></li>
             <li><button onClick={() => setEventOpen(true)} className="hover:text-accentLight transition-colors">{t(lang, 'submitEvent')}</button></li>
           </ul>
         </nav>
@@ -236,11 +236,9 @@ export function Footer({ onNavigate }: { onNavigate?: (s: NavSignal) => void }) 
         </div>
         <div className="md:col-span-4">
           <h3 className="text-[11px] font-bold uppercase tracking-[0.28em] text-accentLight">Chấm Toạ Độ</h3>
-          <ul className="mt-4 space-y-2.5 text-[13.5px]">
+          <ul className="mt-4 space-y-3 text-[13.5px]">
             <li><a href="mailto:chamtoado.ajc@gmail.com" className="inline-flex items-start gap-1.5 whitespace-nowrap hover:text-sage transition-colors"><Mail size={14} className="mt-0.5 shrink-0" />chamtoado.ajc@gmail.com</a></li>
             <li className="inline-flex items-start gap-1.5 text-beige/85"><MapPin size={14} className="mt-0.5 shrink-0" /><span>36 Xuân Thủy, Dịch Vọng Hậu,<br />Cầu Giấy, Hà Nội</span></li>
-            <li><a href={FB_URL} target="_blank" rel="noreferrer" className="hover:text-sage transition-colors">Facebook</a></li>
-            <li><Link to="/bo-anh" className="hover:text-sage transition-colors">{t(lang, 'navPhotos')}</Link></li>
           </ul>
         </div>
       </div>

@@ -19,7 +19,7 @@ export function PhotoEssaysSection({ limit }: { limit?: number }) {
           <h2 className="mt-2 font-brand text-[34px] sm:text-[40px] leading-none text-primaryDark">{stext(S, lang, 'photoEssaysTitle', 'photoEssaysTitle')}</h2>
           <p className="mt-1.5 text-[14px] text-meta max-w-2xl">{stext(S, lang, 'photoEssaysSub', 'photoEssaysSub')}</p>
         </div>
-        <Link to="/bo-anh" className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-white px-5 py-2.5 text-[13px] font-semibold text-primary hover:border-accent hover:text-accent transition-colors">
+        <Link to="/chuyen-van-hoa" className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-white px-5 py-2.5 text-[13px] font-semibold text-primary hover:border-accent hover:text-accent transition-colors">
           {t(lang, 'viewAllPhotos')} →
         </Link>
       </div>
@@ -29,7 +29,7 @@ export function PhotoEssaysSection({ limit }: { limit?: number }) {
           <motion.article key={e.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ delay: (i % 3) * 0.08, duration: 0.5 }}
             className="group bg-white border border-line rounded-2xl overflow-hidden shadow-card hover:shadow-lift transition-shadow flex flex-col">
             <div className="relative">
-              <Link to={`/bo-anh`} state={{ essay: e.slug }} className="block" aria-label={loc(lang, e.title)}>
+              <Link to={`/chuyen-van-hoa`} state={{ essay: e.slug }} className="block" aria-label={loc(lang, e.title)}>
                 <div className="img-zoom"><SafeImage src={e.cover} alt={loc(lang, e.title)} ratioClass="aspect-[4/3]" className="w-full h-full object-cover" /></div>
               </Link>
               <button onClick={() => openLightbox(e.gallery, 0, loc(lang, e.title))} title={t(lang, 'openLightbox')}
@@ -40,7 +40,7 @@ export function PhotoEssaysSection({ limit }: { limit?: number }) {
             </div>
             <div className="p-5 flex flex-col flex-1">
               <p className="text-[11px] text-meta">{lang === 'vi' ? 'Bộ ảnh' : 'Photo story'} · {e.date}</p>
-              <Link to="/bo-anh" state={{ essay: e.slug }}>
+              <Link to="/chuyen-van-hoa" state={{ essay: e.slug }}>
                 <h3 className="mt-1.5 font-serif text-[19px] leading-snug font-bold text-ink"><span className="link-underline">{loc(lang, e.title)}</span></h3>
               </Link>
               <p className="mt-2 text-[13.5px] leading-relaxed text-meta line-clamp-2 flex-1">{loc(lang, e.excerpt)}</p>
@@ -106,7 +106,7 @@ export function FanpageFeed() {
                 <a href={FB_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-primaryAccessible text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-primaryDark transition-colors">
                   <Facebook size={16} /> {lang === 'vi' ? 'Mở Fanpage Chấm Toạ Độ' : 'Open Cham Toa Do Fanpage'}
                 </a>
-                <Link to="/bo-anh" className="inline-flex items-center gap-2 rounded-full border border-sage/70 bg-beige px-5 py-3 text-[13.5px] font-semibold text-primaryDark hover:border-primary transition-colors">
+                <Link to="/chuyen-van-hoa" className="inline-flex items-center gap-2 rounded-full border border-sage/70 bg-beige px-5 py-3 text-[13.5px] font-semibold text-primaryDark hover:border-primary transition-colors">
                   <Camera size={16} /> {t(lang, 'navPhotos')}
                 </Link>
               </div>

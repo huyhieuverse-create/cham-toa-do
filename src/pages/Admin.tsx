@@ -4,9 +4,9 @@ import { motion } from 'framer-motion';
 import { ArrowDown, ArrowUp, Camera, Check, ChevronLeft, Copy, Download, ExternalLink, Facebook, FileJson, Lock, LogOut, Plus, RefreshCw, RotateCcw, Save, Trash2, Upload, Webhook, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { t, loc, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
-import type { Article, PhotoEssay, FanPost } from '../types';
+import type { Article, CommunityReview, PhotoEssay, FanPost } from '../types';
 import { CATEGORIES, DISTRICTS, COSTS, TIMES } from '../components/FilterBar';
-import { deleteArticle, deleteEssay, deleteFanPost, exportJSON, fetchCloudContributions, fetchCloudFbDrafts, fileToCompressedDataUrl, getContributions, getSubmissions, importJSON, replaceStore, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFbSyncSettings, setFeatured, setSettings, subscribeContribs, upsertArticle, upsertEssay, upsertFanPost } from '../services/contentStore';
+import { deleteArticle, deleteCommunityReview, deleteEssay, deleteFanPost, exportJSON, fetchCloudContributions, fetchCloudFbDrafts, fetchCloudReviewSubmissions, fileToCompressedDataUrl, getContributions, getSubmissions, importJSON, replaceStore, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFbSyncSettings, setFeatured, setSettings, subscribeContribs, upsertArticle, upsertCommunityReview, upsertEssay, upsertFanPost } from '../services/contentStore';
 import type { Contribution } from '../services/contentStore';
 import { FB_PAGE_ID, FB_PAGE_URL, getWebhookEndpointUrl, triggerFacebookSync, type FbDraftRow } from '../services/fbSync';
 import { updateSubmissionStatus } from '../services/supabase';
@@ -45,6 +45,7 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
   const [fbSyncing, setFbSyncing] = useState(false);
   const [fbMessage, setFbMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [fbDrafts, setFbDrafts] = useState<FbDraftRow[]>([]);
+  const [cloudReviews, setCloudReviews] = useState<{ id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; review: CommunityReview }[]>([]);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [draft, setDraft] = useState<Article | null>(null);
   const [essayDraft, setEssayDraft] = useState<PhotoEssay | null>(null);
@@ -67,6 +68,7 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
         return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       });
     }).catch(() => {});
+    fetchCloudReviewSubmissions().then(setCloudReviews).catch(() => {});
   }, [tab, cloud, supaUser]);
 
   const reloadFbDrafts = () => {
@@ -628,6 +630,51 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
               </ul>
             </div>
           )}
+
+          <div>
+            <h3 className="font-serif text-[17px] font-bold text-primary">{lang === 'vi' ? 'Review / Đánh giá cộng đồng' : 'Community Reviews'}</h3>
+            {cloudReviews.filter((r) => r.status === 'pending').length > 0 && (
+              <div className="mt-3 space-y-2.5">
+                {cloudReviews.filter((r) => r.status === 'pending').map((r) => (
+                  <div key={r.id} className="rounded-xl border border-sage/70 bg-beige p-3.5 text-[13px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-bold text-primaryDark">{r.review.reviewerName} · {r.review.rating}/5 ★ · {r.review.placeName}</p>
+                      <span className="text-[11px] text-meta">{new Date(r.createdAt).toLocaleString('vi-VN')}</span>
+                    </div>
+                    <p className="mt-1 font-semibold text-ink">{r.review.title}</p>
+                    <p className="mt-1 text-meta line-clamp-3">{r.review.content}</p>
+                    <div className="mt-2.5 flex gap-2">
+                      <button type="button" onClick={async () => {
+                        upsertCommunityReview(r.review);
+                        if (cloud) await updateSubmissionStatus(r.id, 'approved').catch(() => {});
+                        setCloudReviews((prev) => prev.map((x) => (x.id === r.id ? { ...x, status: 'approved' } : x)));
+                        showToast('Đã duyệt & hiển thị đánh giá');
+                      }} className="rounded-full bg-primaryAccessible text-white px-4 py-1.5 text-[12px] font-semibold hover:bg-primaryDark">Duyệt & đăng</button>
+                      <button type="button" onClick={async () => {
+                        if (cloud) await updateSubmissionStatus(r.id, 'rejected').catch(() => {});
+                        setCloudReviews((prev) => prev.map((x) => (x.id === r.id ? { ...x, status: 'rejected' } : x)));
+                        showToast('Đã từ chối đánh giá');
+                      }} className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#991B1B]">Từ chối</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="mt-3 space-y-2">
+              {(store.reviews || []).length === 0 ? (
+                <p className="text-[13px] text-meta italic">{lang === 'vi' ? 'Chưa có đánh giá nào.' : 'No reviews yet.'}</p>
+              ) : (store.reviews || []).map((rev) => (
+                <div key={rev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[13px]">
+                  <div className="min-w-0 flex-1">
+                    <b>{rev.reviewerName}</b> <span className="text-amber-600 font-semibold">{rev.rating}/5 ★</span> <span className="text-meta">· {rev.placeName} · {rev.title}</span>
+                  </div>
+                  <button type="button" onClick={() => { if (window.confirm(t(lang, 'confirmDel'))) { deleteCommunityReview(rev.id); showToast('Đã xoá đánh giá'); } }} className="shrink-0 text-[12px] font-semibold text-[#991B1B] hover:underline">
+                    {t(lang, 'del')}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
 
           <div>
             <h3 className="font-serif text-[17px] font-bold text-primary">{lang === 'vi' ? 'Sự kiện độc giả gửi (tab Dữ liệu)' : 'Reader event submissions'}</h3>

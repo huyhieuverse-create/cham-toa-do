@@ -1,4 +1,4 @@
-import type { Article, PhotoEssay, FanPost, StoreData, LocalizedText } from '../types';
+import type { Article, CommunityReview, PhotoEssay, FanPost, StoreData, LocalizedText } from '../types';
 import { ARTICLE_COORDS } from './geo';
 
 /** Reliable Unsplash photo pool (museum / architecture / art / Vietnam / craft). SafeImage component provides graceful fallback if any URL fails.
@@ -586,17 +586,52 @@ export function seedFanPosts(): FanPost[] {
   return [];
 }
 
+export function seedReviews(): CommunityReview[] {
+  return [
+    {
+      id: 'rev-1',
+      reviewerName: 'Minh Anh',
+      placeName: 'Bảo tàng Mỹ thuật Việt Nam',
+      articleSlug: 'bao-tang-my-thuat-viet-nam',
+      rating: 5,
+      title: 'Góc ánh sáng cầu thang gỗ và sơn mài quá cuốn',
+      content: 'Mình đi vào sáng Thứ Năm nên rất vắng và dễ ngắm tranh. Ấn tượng nhất là phòng sơn mài trên tầng 2 và khoảng sân trong rợp bóng cây cổ thụ. Nhớ dành ít nhất 2 tiếng để đi chậm và đọc kỹ chú thích nhé.',
+      createdAt: '2026-12-14T09:30:00.000Z',
+    },
+    {
+      id: 'rev-2',
+      reviewerName: 'Quốc Khánh',
+      placeName: 'Tour đêm Văn Miếu, Quốc Tử Giám: “Tinh hoa Đạo học”',
+      articleSlug: 'tour-dem-van-mieu',
+      rating: 5,
+      title: '3D Mapping đẹp hơn mong đợi, nên đặt suất 20:30',
+      content: 'Trải nghiệm ban đêm ở Văn Miếu thực sự khác hẳn ban ngày. Ánh sáng trên mặt tiền Đại Thành Môn rất rõ nét và âm nhạc vừa phải, không bị ồn. Suất 20:30 thoáng hơn nhiều, chụp ảnh phản chiếu Khuê Văn Các siêu đẹp.',
+      createdAt: '2026-12-12T14:15:00.000Z',
+    },
+    {
+      id: 'rev-3',
+      reviewerName: 'Thu Hà',
+      placeName: 'Bảo tàng Dân tộc học Việt Nam',
+      articleSlug: 'bao-tang-dan-toc-hoc',
+      rating: 4,
+      title: 'Khu vườn nhà sàn cực hợp đi cuối tuần cùng gia đình',
+      content: 'Không gian ngoài trời rộng và mát, rất nhiều góc tìm hiểu văn hoá 54 dân tộc. Nên mang giày thể thao và bình nước cá nhân vì đi bộ khá nhiều. Chiều tầm 15:00 còn có biểu diễn dân gian rất vui.',
+      createdAt: '2026-12-09T08:45:00.000Z',
+    },
+  ];
+}
+
 export function defaultSettings() {
   return {
-    heroHeadline: L('CHẤM TOẠ ĐỘ, CẨM NANG SỐ DU LỊCH VĂN HOÁ HÀ NỘI', 'CHAM TOA DO, DIGITAL CULTURAL HANDBOOK FOR HANOI'),
+    heroHeadline: L('CHẤM TOẠ ĐỘ - CẨM NANG SỐ DU LỊCH VĂN HOÁ HÀ NỘI', 'CHAM TOA DO - DIGITAL CULTURAL HANDBOOK FOR HANOI'),
     heroSubtitle: L('Tổng hợp thông tin bảo tàng, lịch triển lãm mới nhất và những không gian nghệ thuật, giải trí đáng ghé thăm tại Thủ đô.', 'Museums, the latest exhibition calendar and art & leisure spaces worth visiting in the capital, all in one elegant guide.'),
     ctaExplore: L('Khám phá sự kiện', 'Explore events'),
     ctaDirectory: L('Danh bạ Bảo tàng', 'Museum Directory'),
     weekTitle: L('Đáng đi tuần này', 'Worth visiting this week'),
     weekSub: L('Tuyển chọn bởi biên tập Chấm Toạ Độ', 'Curated by the Cham Toa Do editors'),
     weekIds: [] as string[],
-    photoEssaysTitle: L('Bộ ảnh & Góc nhìn', 'Photo Essays & Views'),
-    photoEssaysSub: L('Những visual story về kiến trúc bảo tàng, không gian triển lãm và góc Hà Nội đẹp nhất, nhấp để xem trọn bộ ảnh.', 'Visual stories of museum architecture, exhibition spaces and Hanoi’s most beautiful corners, click to open the full gallery.'),
+    photoEssaysTitle: L('Chuyện văn hoá', 'Cultural Stories'),
+    photoEssaysSub: L('Những câu chuyện văn hoá, góc nhìn kiến trúc bảo tàng và không gian Hà Nội do Chấm Toạ Độ thực hiện.', 'Cultural stories, museum architecture perspectives and Hanoi spaces curated by Cham Toa Do.'),
     fanTitle: L('Cập nhật nhanh từ Chấm Toạ Độ', 'Quick updates from Cham Toa Do'),
     fanSub: L('Khoảnh khắc văn hoá Hà Nội trên fanpage, qua ống kính cộng đồng yêu Thủ đô.', 'Hanoi cultural moments on our fanpage, through the lens of a community that loves the capital.'),
     footerAbout: L('Cẩm nang số du lịch văn hoá Hà Nội, đồng hành cùng bạn khám phá bảo tàng, triển lãm, workshop và các sự kiện văn hoá đặc sắc. Chạm một toạ độ, mở một câu chuyện.', 'A digital cultural tourism handbook for Hanoi, guiding you through museums, exhibitions, workshops, and vibrant cultural events. Pin a coordinate, unlock a story.'),
@@ -605,7 +640,7 @@ export function defaultSettings() {
 
 export function seedStore(): StoreData {
   return {
-    articles: seedArticles(), photoEssays: seedEssays(), fanPosts: seedFanPosts(), settings: defaultSettings(),
+    articles: seedArticles(), photoEssays: seedEssays(), fanPosts: seedFanPosts(), reviews: seedReviews(), settings: defaultSettings(),
     announcement: { enabled: true, textVi: 'Triển lãm nghệ thuật tại VCCA mở cửa miễn phí, tour đêm Văn Miếu và các sự kiện cuối năm đã cập nhật!', textEn: 'Free entry at VCCA exhibitions, Van Mieu night tours and year-end events are now updated!', url: '#dia-diem' },
     version: 4,
   };

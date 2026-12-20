@@ -127,8 +127,7 @@ export function Hero({ showcase, highlights, onExplore }: { showcase: Article[];
     <section className="pt-8 sm:pt-12 pb-10 border-b border-line overflow-x-clip">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="max-w-4xl">
-          <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-accent">{lang === 'vi' ? 'Cẩm nang số du lịch văn hoá Hà Nội' : 'Digital cultural tourism handbook for Hanoi'}</p>
-          <h1 className="mt-3 font-brand uppercase text-[30px] leading-[1.16] sm:text-[44px] font-normal text-primaryDark">{stext(S, lang, 'heroHeadline', 'heroHeadline')}</h1>
+          <h1 className="font-brand uppercase text-[30px] leading-[1.16] sm:text-[44px] font-normal text-primaryDark">{stext(S, lang, 'heroHeadline', 'heroHeadline')}</h1>
           <p className="mt-3 text-[15px] sm:text-[17px] leading-relaxed text-meta max-w-2xl">{stext(S, lang, 'heroSubtitle', 'heroSubtitle')}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <button onClick={() => onExplore('ongoing')} className="inline-flex items-center gap-2 bg-primary text-white rounded-full px-6 py-3 text-[14px] font-semibold hover:bg-primaryDark transition-colors shadow-card">
@@ -164,28 +163,28 @@ export function Hero({ showcase, highlights, onExplore }: { showcase: Article[];
       )}
 
       {highlights.length > 0 && (
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 w-full max-w-full box-border">
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }}
-            className="mt-6 rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <div>
-                <h2 className="font-serif text-[20px] font-bold text-primary">{stext(S, lang, 'weekTitle', 'weekTitle')}</h2>
-                <p className="mt-0.5 text-[12px] text-meta italic">{stext(S, lang, 'weekSub', 'weekSub')}</p>
+            className="mt-6 w-full max-w-full box-border overflow-hidden rounded-3xl border border-line bg-white p-4 sm:p-6 shadow-card">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 sm:gap-3">
+              <div className="min-w-0">
+                <h2 className="font-serif text-[20px] font-bold text-primary break-words">{stext(S, lang, 'weekTitle', 'weekTitle')}</h2>
+                <p className="mt-0.5 text-[12px] text-meta italic break-words">{stext(S, lang, 'weekSub', 'weekSub')}</p>
               </div>
-              <button onClick={() => onExplore('ongoing')} className="inline-flex items-center gap-1.5 text-[12.5px] font-bold uppercase tracking-wider text-primary hover:text-accent transition-colors">
+              <button onClick={() => onExplore('ongoing')} className="shrink-0 inline-flex items-center gap-1.5 text-[12.5px] font-bold uppercase tracking-wider text-primary hover:text-accent transition-colors">
                 {stext(S, lang, 'ctaExplore', 'ctaExplore')} <ArrowRight size={15} />
               </button>
             </div>
-            <ul className="mt-4 grid md:grid-cols-3 gap-4 sm:gap-5">
+            <ul className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5 w-full max-w-full">
               {highlights.slice(0, 3).map((a) => (
-                <li key={a.id}>
-                  <Link to={`/bai-viet/${a.slug}`} className="group flex gap-3.5 rounded-2xl border border-line/80 bg-beige/55 p-3 hover:border-sage hover:bg-beige transition-colors h-full">
-                    <div className="img-zoom w-[92px] h-[72px] shrink-0 rounded-xl overflow-hidden border border-line">
+                <li key={a.id} className="min-w-0 max-w-full">
+                  <Link to={`/bai-viet/${a.slug}`} className="group flex w-full max-w-full min-w-0 box-border overflow-hidden gap-3 sm:gap-3.5 rounded-2xl border border-line/80 bg-beige/55 p-3 hover:border-sage hover:bg-beige transition-colors h-full">
+                    <div className="img-zoom w-[80px] h-[64px] sm:w-[92px] sm:h-[72px] shrink-0 rounded-xl overflow-hidden border border-line">
                       <SafeImage src={a.heroImage} alt="" className="w-full h-full object-cover" ratioClass="aspect-[4/3]" />
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent truncate">{CATEGORY_LABELS[a.category]?.[lang]} · {a.district}</p>
-                      <h3 className="mt-1 font-serif text-[15px] leading-snug font-bold text-ink line-clamp-2"><span className="link-underline">{loc(lang, a.title)}</span></h3>
+                    <div className="min-w-0 flex-1 overflow-hidden">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-accent truncate">{CATEGORY_LABELS[a.category]?.[lang]} · {a.district}</p>
+                      <h3 className="mt-1 font-serif text-[14.5px] sm:text-[15px] leading-snug font-bold text-ink line-clamp-2 break-words"><span className="link-underline">{loc(lang, a.title)}</span></h3>
                       <p className="mt-1 text-[11.5px] text-meta truncate">{displayDates(a.dates, lang)}</p>
                     </div>
                   </Link>

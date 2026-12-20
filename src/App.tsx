@@ -11,6 +11,8 @@ import Lightbox from './components/Lightbox';
 import Home from './pages/Home';
 import ArticleDetail from './pages/ArticleDetail';
 import PhotoGalleryPage from './pages/PhotoGalleryPage';
+import HandbookPage from './pages/HandbookPage';
+import ReviewsPage from './pages/ReviewsPage';
 import Admin from './pages/Admin';
 import type { ActiveTab, ExploreSignal } from './types';
 import type { NavSignal } from './components/Header';
@@ -45,7 +47,7 @@ function Shell() {
 
   const handleNavigate = useCallback((s: NavSignal) => {
     window.clearTimeout(timer.current);
-    if (s.kind === 'photos') { navigate('/bo-anh'); return; }
+    if (s.kind === 'photos') { navigate('/chuyen-van-hoa'); return; }
     const stayOnAdminPreview = window.location.pathname.startsWith('/admin');
     if (window.location.pathname !== '/' && !stayOnAdminPreview) {
       navigate('/');
@@ -81,7 +83,10 @@ function Shell() {
         <Routes>
           <Route path="/" element={<Home explore={explore} onActiveTabChange={setActiveTab} />} />
           <Route path="/bai-viet/:slug" element={<ArticleDetail />} />
+          <Route path="/chuyen-van-hoa" element={<PhotoGalleryPage />} />
           <Route path="/bo-anh" element={<PhotoGalleryPage />} />
+          <Route path="/cam-nang" element={<HandbookPage />} />
+          <Route path="/review" element={<ReviewsPage />} />
           <Route
             path="/admin"
             element={

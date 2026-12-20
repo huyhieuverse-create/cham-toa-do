@@ -57,9 +57,14 @@ export default function Header({ onNavigate, activeTab = 'home' }: { onNavigate?
   };
 
   const currentTab: ActiveTab =
-    location.pathname.startsWith('/bo-anh') ? 'bo-anh' :
-    isHomeLike ? activeTab :
-    'home';
+    location.pathname.startsWith('/chuyen-van-hoa') ||
+    location.pathname.startsWith('/bo-anh') ||
+    location.pathname.startsWith('/cam-nang') ||
+    location.pathname.startsWith('/review')
+      ? 'khac'
+      : isHomeLike
+        ? activeTab
+        : 'home';
 
   const navDot = (active: boolean) =>
     active ? <span className="h-2 w-2 rounded-full bg-[#1B5E20] inline-block shrink-0" aria-hidden="true" /> : null;
@@ -125,7 +130,7 @@ export default function Header({ onNavigate, activeTab = 'home' }: { onNavigate?
           <button type="button" onClick={() => go({ kind: 'category', category: 'trien-lam-workshop' })} className={mobileBtnCls('trien-lam-workshop')}>{navDot(currentTab === 'trien-lam-workshop')}{t(lang, 'navExhibitions')}</button>
           <button type="button" onClick={() => go({ kind: 'category', category: 'su-kien-van-hoa' })} className={mobileBtnCls('su-kien-van-hoa')}>{navDot(currentTab === 'su-kien-van-hoa')}{t(lang, 'navCulture')}</button>
           <button type="button" onClick={() => go({ kind: 'category', category: 'khac' })} className={mobileBtnCls('khac')}>{navDot(currentTab === 'khac')}{t(lang, 'navOther')}</button>
-          <Link to="/bo-anh" onClick={() => setMobile(false)} className={mobileBtnCls('bo-anh')}>{navDot(currentTab === 'bo-anh')}{t(lang, 'navPhotos')}</Link>
+          <Link to="/chuyen-van-hoa" onClick={() => setMobile(false)} className={mobileBtnCls('khac')}>{navDot(location.pathname.startsWith('/chuyen-van-hoa') || location.pathname.startsWith('/bo-anh'))}{t(lang, 'navPhotos')}</Link>
           <div className="pt-2 space-y-2.5">
             <a href={FB_URL} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3.5 font-semibold text-primary"><Facebook size={17} /> {t(lang, 'followFb')}</a>
             <button onClick={() => { setMobile(false); setEventOpen(true); }} className="inline-flex items-center gap-2 bg-primary text-white rounded-full px-4 py-2.5 text-[13px] font-semibold"><Send size={15} /> {t(lang, 'submitEvent')}</button>

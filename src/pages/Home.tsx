@@ -23,7 +23,7 @@ function endScore(a: { endDate: string | null; dates: string; timeStatus: string
 }
 
 export default function Home({ explore, onActiveTabChange }: { explore: ExploreSignal | null; onActiveTabChange?: (tab: ActiveTab) => void }) {
-  const { lang, store, setEventOpen } = useApp();
+  const { lang, store } = useApp();
   const location = useLocation();
   const [params] = useSearchParams();
   const [filters, setFilters] = useState<Filters>(() => ({
@@ -36,7 +36,6 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const listingRef = useRef<HTMLElement>(null);
-  const khacListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const tab: ActiveTab = (CATEGORIES as string[]).includes(filters.category) ? (filters.category as ActiveTab) : 'home';
@@ -152,75 +151,94 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
       </div>
 
       <section ref={listingRef} id="dia-diem" className="scroll-mt-[76px]">
-        <FilterBar filters={filters} onChange={setFilters} count={results.length} />
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-brand text-[28px] leading-none text-primaryDark">
-              {filters.category ? CATEGORY_LABELS[filters.category as CategoryKey]?.[lang] : (lang === 'vi' ? 'Địa điểm & sự kiện' : 'Places & events')}
-            </h2>
-            <div className="flex rounded-full border border-sage/70 bg-white p-1 shadow-card" role="group" aria-label={lang === 'vi' ? 'Chế độ xem' : 'View mode'}>
-              <button onClick={() => setViewMode('grid')} aria-pressed={viewMode === 'grid'} className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-bold transition-colors ${viewMode === 'grid' ? 'bg-primaryAccessible text-white' : 'text-primaryDark hover:text-primary'}`}>
-                <LayoutGrid size={14} />{lang === 'vi' ? 'Lưới' : 'Grid'}
-              </button>
-              <button onClick={() => setViewMode('map')} aria-pressed={viewMode === 'map'} className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-bold transition-colors ${viewMode === 'map' ? 'bg-primaryAccessible text-white' : 'text-primaryDark hover:text-primary'}`}>
-                <MapIcon size={14} />{lang === 'vi' ? 'Bản đồ' : 'Map'}
-              </button>
+        {filters.category === 'khac' ? (
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10">
+            <div className="mb-7">
+              <h2 className="font-brand text-[32px] sm:text-[38px] leading-none text-primaryDark">
+                {CATEGORY_LABELS['khac'][lang]}
+              </h2>
+              <p className="mt-2 max-w-2xl text-[14.5px] leading-relaxed text-meta">
+                {lang === 'vi'
+                  ? 'Khám phá ba chuyên mục nội dung độc lập của Chấm Toạ Độ. Nhấn vào từng thẻ để mở trang riêng.'
+                  : 'Explore three dedicated editorial sections of Cham Toa Do. Select any card to open its page.'}
+              </p>
             </div>
-          </div>
 
-          {filters.category === 'khac' && (
-            <div className="mb-8 grid md:grid-cols-3 gap-4 sm:gap-5">
-              <Link to="/bo-anh" className="group rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card hover:shadow-lift hover:border-sage transition-all flex flex-col">
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
-                  <Camera size={21} />
+            <div className="grid md:grid-cols-3 gap-5 sm:gap-6">
+              <Link to="/chuyen-van-hoa" className="group rounded-3xl border border-line bg-white p-6 shadow-card hover:shadow-lift hover:border-sage transition-all flex flex-col">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
+                  <Camera size={22} />
                 </span>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <h3 className="font-serif text-[18px] font-bold text-primaryDark">{lang === 'vi' ? 'Chuyện văn hoá / Bộ ảnh' : 'Cultural Stories / Photo Sets'}</h3>
+                  <h3 className="font-serif text-[19px] font-bold text-primaryDark">{lang === 'vi' ? 'Chuyện văn hoá' : 'Cultural Stories'}</h3>
                   <span className="rounded-full bg-sage/25 border border-sage/60 px-2.5 py-0.5 text-[10.5px] font-bold text-primaryDark">
                     {store.photoEssays.length > 0
-                      ? `${store.photoEssays.length} ${lang === 'vi' ? 'bộ ảnh' : 'sets'}`
+                      ? `${store.photoEssays.length} ${lang === 'vi' ? 'bài viết' : 'stories'}`
                       : (lang === 'vi' ? 'Đang tổng hợp, ra mắt sớm' : 'Coming soon')}
                   </span>
                 </div>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-meta flex-1">
-                  {lang === 'vi' ? 'Không gian lưu trữ các bộ ảnh và góc nhìn văn hoá Hà Nội do đội ngũ Chấm Toạ Độ thực hiện.' : 'Curated photo stories and cultural perspectives across Hanoi by Cham Toa Do.'}
+                  {lang === 'vi' ? 'Không gian lưu trữ các câu chuyện văn hoá, bộ ảnh và góc nhìn Hà Nội do đội ngũ Chấm Toạ Độ thực hiện.' : 'Curated cultural stories, photo sets and perspectives across Hanoi by Cham Toa Do.'}
                 </p>
-                <span className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
-                  {lang === 'vi' ? 'Mở kho bộ ảnh' : 'Open gallery'} <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+                <span className="mt-5 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
+                  {lang === 'vi' ? 'Xem chuyện văn hoá' : 'View cultural stories'} <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
                 </span>
               </Link>
 
-              <button type="button" onClick={() => khacListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                className="group text-left rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card hover:shadow-lift hover:border-sage transition-all flex flex-col">
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
-                  <BookOpen size={21} />
+              <Link to="/cam-nang" className="group rounded-3xl border border-line bg-white p-6 shadow-card hover:shadow-lift hover:border-sage transition-all flex flex-col">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
+                  <BookOpen size={22} />
                 </span>
-                <h3 className="mt-4 font-serif text-[18px] font-bold text-primaryDark">{lang === 'vi' ? 'Cẩm nang' : 'City Guides'}</h3>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <h3 className="font-serif text-[19px] font-bold text-primaryDark">{lang === 'vi' ? 'Cẩm nang' : 'City Guides'}</h3>
+                  <span className="rounded-full bg-sage/25 border border-sage/60 px-2.5 py-0.5 text-[10.5px] font-bold text-primaryDark">
+                    {store.articles.filter((a) => a.category === 'khac').length} {lang === 'vi' ? 'bài viết' : 'guides'}
+                  </span>
+                </div>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-meta flex-1">
                   {lang === 'vi' ? 'Tổng hợp không gian sáng tạo, điểm hẹn sách nghệ thuật và kinh nghiệm tham quan thực tế tại Thủ đô.' : 'Creative hubs, art bookshops and practical cultural tips around Hanoi.'}
                 </p>
-                <span className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
-                  {lang === 'vi' ? 'Xem danh sách bên dưới' : 'Browse guides below'} <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+                <span className="mt-5 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
+                  {lang === 'vi' ? 'Xem cẩm nang' : 'View guides'} <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
                 </span>
-              </button>
+              </Link>
 
-              <button type="button" onClick={() => setEventOpen(true)}
-                className="group text-left rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card hover:shadow-lift hover:border-sage transition-all flex flex-col">
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
-                  <MessageSquareHeart size={21} />
+              <Link to="/review" className="group rounded-3xl border border-line bg-white p-6 shadow-card hover:shadow-lift hover:border-sage transition-all flex flex-col">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
+                  <MessageSquareHeart size={22} />
                 </span>
-                <h3 className="mt-4 font-serif text-[18px] font-bold text-primaryDark">{lang === 'vi' ? 'Review / Đánh giá' : 'Reviews & Notes'}</h3>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <h3 className="font-serif text-[19px] font-bold text-primaryDark">{lang === 'vi' ? 'Review / Đánh giá' : 'Reviews & Ratings'}</h3>
+                  <span className="rounded-full bg-sage/25 border border-sage/60 px-2.5 py-0.5 text-[10.5px] font-bold text-primaryDark">
+                    {(store.reviews || []).length} {lang === 'vi' ? 'đánh giá' : 'reviews'}
+                  </span>
+                </div>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-meta flex-1">
-                  {lang === 'vi' ? 'Góc chia sẻ trải nghiệm và đánh giá chân thực từ cộng đồng yêu văn hoá Hà Nội.' : 'Honest impressions and recommendations from the Hanoi cultural community.'}
+                  {lang === 'vi' ? 'Góc đọc và chia sẻ trải nghiệm, đánh giá chân thực từ cộng đồng yêu văn hoá Hà Nội.' : 'Browse and share honest impressions from the Hanoi cultural community.'}
                 </p>
-                <span className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
-                  {lang === 'vi' ? 'Đóng góp bài review' : 'Submit a review'} <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+                <span className="mt-5 inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-primary group-hover:text-primaryDark">
+                  {lang === 'vi' ? 'Xem & gửi review' : 'Read & write reviews'} <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
                 </span>
-              </button>
+              </Link>
             </div>
-          )}
-
-          <div ref={khacListRef} className="scroll-mt-[150px]" />
+          </div>
+        ) : (
+          <>
+            <FilterBar filters={filters} onChange={setFilters} count={results.length} />
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-brand text-[28px] leading-none text-primaryDark">
+                  {filters.category ? CATEGORY_LABELS[filters.category as CategoryKey]?.[lang] : (lang === 'vi' ? 'Địa điểm & sự kiện' : 'Places & events')}
+                </h2>
+                <div className="flex rounded-full border border-sage/70 bg-white p-1 shadow-card" role="group" aria-label={lang === 'vi' ? 'Chế độ xem' : 'View mode'}>
+                  <button onClick={() => setViewMode('grid')} aria-pressed={viewMode === 'grid'} className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-bold transition-colors ${viewMode === 'grid' ? 'bg-primaryAccessible text-white' : 'text-primaryDark hover:text-primary'}`}>
+                    <LayoutGrid size={14} />{lang === 'vi' ? 'Lưới' : 'Grid'}
+                  </button>
+                  <button onClick={() => setViewMode('map')} aria-pressed={viewMode === 'map'} className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-bold transition-colors ${viewMode === 'map' ? 'bg-primaryAccessible text-white' : 'text-primaryDark hover:text-primary'}`}>
+                    <MapIcon size={14} />{lang === 'vi' ? 'Bản đồ' : 'Map'}
+                  </button>
+                </div>
+              </div>
 
           {results.length === 0 ? (
             filters.category === 'su-kien-van-hoa' ? (
@@ -288,7 +306,9 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
               </button>
             </div>
           )}
-        </div>
+            </div>
+          </>
+        )}
       </section>
 
       {(!filters.category || filters.category === 'su-kien-van-hoa') && (
