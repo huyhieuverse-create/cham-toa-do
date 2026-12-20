@@ -265,7 +265,7 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
                   setHighlightId(a.id);
                   window.setTimeout(() => document.getElementById(`mapcard-${a.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
                 }} />
-                <p className="mt-2 text-[11.5px] text-meta italic">{lang === 'vi' ? 'Ghim có vòng lan toả = sự kiện/triển lãm đang diễn ra. Bấm ghim để đánh dấu địa điểm trong danh sách.' : 'Pulsing pins = currently running events/exhibitions. Click a pin to highlight it in the list.'}</p>
+                <p className="mt-2 text-[11.5px] text-meta italic">{lang === 'vi' ? 'Bấm vào bất kỳ địa điểm nào ở danh sách bên cạnh để xem trực tiếp trên Google Maps, hoặc nhấn "Chỉ đường" / "Mở Google Maps".' : 'Click any place in the list to view it directly on Google Maps, or use "Directions" / "Open Google Maps".'}</p>
               </div>
               <div className="space-y-3">
                 {results.map((a) => (

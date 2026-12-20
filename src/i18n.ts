@@ -1,6 +1,7 @@
 import type { Lang, CategoryKey, TimeStatusKey, CostTypeKey } from './types';
 
 export const FB_URL = 'https://www.facebook.com/profile.php?id=61582685186613';
+export const FB_MESSENGER_URL = 'https://m.me/61582685186613';
 
 export const dict = {
   vi: {

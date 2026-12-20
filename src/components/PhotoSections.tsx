@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Camera, Facebook, Heart, MapPin, Maximize2 } from 'lucide-react';
+import { Camera, Facebook, Heart, MapPin, Maximize2, MessageCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { loc, t, FB_URL, stext } from '../i18n';
+import { loc, t, FB_URL, FB_MESSENGER_URL, stext } from '../i18n';
 import { SafeImage } from './Logo';
 import { useState } from 'react';
 
@@ -99,32 +99,50 @@ export function FanpageFeed() {
             </div>
 
             <div className="lg:col-span-5 rounded-2xl border border-sage/60 bg-gradient-to-br from-[#F5F8EC] to-[#E6F1D6] p-5 sm:p-6">
-              <div className="flex items-center gap-3 pb-4 border-b border-sage/50">
+              <a
+                href={FB_MESSENGER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-center gap-3 pb-4 border-b border-sage/50"
+              >
                 <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primaryAccessible text-white font-brand text-[20px]">
                   C
                 </span>
-                <div className="min-w-0">
-                  <p className="font-bold text-[15px] text-primaryDark truncate">Chấm Toạ Độ</p>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-[15px] text-primaryDark truncate group-hover:text-primary transition-colors">Chấm Toạ Độ</p>
                   <p className="text-[12px] text-meta truncate">
-                    {lang === 'vi' ? 'Fanpage chính thức · Facebook' : 'Official Fanpage · Facebook'}
+                    {lang === 'vi' ? 'Nhắn tin trực tiếp qua Fanpage' : 'Message directly via Fanpage'}
                   </p>
                 </div>
-              </div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primaryAccessible text-white px-3 py-1.5 text-[11.5px] font-bold group-hover:bg-primaryDark transition-colors">
+                  <MessageCircle size={13} />
+                  {lang === 'vi' ? 'Nhắn tin' : 'Message'}
+                </span>
+              </a>
               <div className="mt-4 space-y-2.5">
                 {[
-                  lang === 'vi' ? 'Lịch triển lãm & sự kiện mới nhất trong tuần' : 'Weekly exhibitions & cultural events',
-                  lang === 'vi' ? 'Góc ảnh & phóng sự văn hoá Thủ đô' : 'Photo stories & Hanoi cultural highlights',
-                  lang === 'vi' ? 'Nhắn tin đề xuất địa điểm cùng biên tập viên' : 'Message editors to suggest a new spot',
-                ].map((item) => (
+                  {
+                    label: lang === 'vi' ? 'Lịch triển lãm & sự kiện mới nhất trong tuần' : 'Weekly exhibitions & cultural events',
+                    prefill: lang === 'vi' ? 'Chào Chấm Toạ Độ, cho mình hỏi lịch triển lãm & sự kiện nổi bật tuần này nhé!' : 'Hi Cham Toa Do, could you share this week’s top exhibitions and events?',
+                  },
+                  {
+                    label: lang === 'vi' ? 'Góc ảnh & phóng sự văn hoá Thủ đô' : 'Photo stories & Hanoi cultural highlights',
+                    prefill: lang === 'vi' ? 'Chào Chấm Toạ Độ, mình muốn hỏi thêm về các bộ ảnh & phóng sự văn hoá Hà Nội.' : 'Hi Cham Toa Do, I’d like to learn more about your Hanoi cultural photo stories.',
+                  },
+                  {
+                    label: lang === 'vi' ? 'Nhắn tin đề xuất địa điểm cùng biên tập viên' : 'Message editors to suggest a new spot',
+                    prefill: lang === 'vi' ? 'Chào Chấm Toạ Độ, mình muốn đề xuất một địa điểm / sự kiện văn hoá mới!' : 'Hi Cham Toa Do, I’d like to suggest a new cultural venue or event!',
+                  },
+                ].map(({ label, prefill }) => (
                   <a
-                    key={item}
-                    href={FB_URL}
+                    key={label}
+                    href={`${FB_MESSENGER_URL}?text=${encodeURIComponent(prefill)}`}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="flex items-center justify-between gap-3 rounded-xl border border-sage/50 bg-white/90 px-4 py-3 text-[13.5px] font-semibold text-primaryDark hover:border-primary hover:bg-white transition-colors"
                   >
-                    <span className="min-w-0">{item}</span>
-                    <span className="shrink-0 text-primaryAccessible" aria-hidden="true">↗</span>
+                    <span className="min-w-0">{label}</span>
+                    <MessageCircle size={15} className="shrink-0 text-primaryAccessible" aria-hidden="true" />
                   </a>
                 ))}
               </div>
