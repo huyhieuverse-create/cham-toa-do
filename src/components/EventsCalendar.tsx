@@ -299,7 +299,7 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
                     <p className="text-[12px] font-bold uppercase tracking-wider text-primaryDark">{fmtDate(selectedISO, lang)} · {eventsOn(selectedISO).length} {t(lang, 'eventsOnDay')}</p>
                     {eventsOn(selectedISO).length === 0
                       ? <p className="mt-2 text-[13px] text-meta italic">{lang === 'vi' ? 'Ngày này chưa có sự kiện ngắn hạn nào (triển lãm dài ngày nằm ở mục phía trên).' : 'No short-term events this day (long exhibitions are listed above).'}</p>
-                      : <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{eventsOn(selectedISO).map(eventCard)}</div>}
+                      : <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{eventsOn(selectedISO).map(eventCard)}</div>}
                   </div>
                 </div>
                 {/* mobile grid */}
@@ -333,7 +333,7 @@ export default function EventsCalendar({ filters, onFiltersChange }: { filters: 
                 </div>
               </>
             ) : (
-              <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-7 gap-3">
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
                 {weekDays.map((day) => {
                   const iso = toISO(day);
                   const dayEvents = eventsOn(iso);

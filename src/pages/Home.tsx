@@ -164,7 +164,7 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
               </p>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-5 sm:gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
               <Link to="/chuyen-van-hoa" className="group rounded-3xl border border-line bg-white p-6 shadow-card hover:shadow-lift hover:border-sage transition-all flex flex-col">
                 <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
                   <Camera size={22} />
@@ -259,15 +259,15 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
               </div>
             )
           ) : viewMode === 'map' ? (
-            <div className="grid lg:grid-cols-2 gap-6 items-start">
-              <div className="lg:sticky lg:top-[176px]">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <div className="min-w-0 lg:sticky lg:top-[176px]">
                 <MapView articles={results} lang={lang} selectedId={highlightId} onSelect={(a) => {
                   setHighlightId(a.id);
                   window.setTimeout(() => document.getElementById(`mapcard-${a.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
                 }} />
                 <p className="mt-2 text-[11.5px] text-meta italic">{lang === 'vi' ? 'Bấm vào bất kỳ địa điểm nào ở danh sách bên cạnh để xem trực tiếp trên Google Maps, hoặc nhấn "Chỉ đường" / "Mở Google Maps".' : 'Click any place in the list to view it directly on Google Maps, or use "Directions" / "Open Google Maps".'}</p>
               </div>
-              <div className="space-y-3">
+              <div className="min-w-0 space-y-3">
                 {results.map((a) => (
                   <div key={a.id} id={`mapcard-${a.id}`} onClick={() => setHighlightId(a.id)}
                     className={`flex cursor-pointer gap-3.5 rounded-2xl border bg-white p-3 shadow-card transition-shadow hover:shadow-lift scroll-mt-[190px] ${highlightId === a.id ? 'border-primary ring-2 ring-primary/50' : 'border-line'}`}>
@@ -303,7 +303,7 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
               <AnimatePresence mode="popLayout">{shown.map((a, i) => <ArticleCard key={a.id} a={a} density="sparse" index={i} />)}</AnimatePresence>
             </div>
           ) : (
-            <div className={filters.density === 'dense' ? 'grid sm:grid-cols-2 lg:grid-cols-4 gap-5' : 'grid sm:grid-cols-2 lg:grid-cols-3 gap-6'}>
+            <div className={filters.density === 'dense' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'}>
               <AnimatePresence mode="popLayout">{shown.map((a, i) => <ArticleCard key={a.id} a={a} density={filters.density} index={i} />)}</AnimatePresence>
             </div>
           )}

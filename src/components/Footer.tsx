@@ -210,15 +210,15 @@ export function Footer({ onNavigate }: { onNavigate?: (s: NavSignal) => void }) 
   const districts = ['Ba Đình', 'Hoàn Kiếm', 'Đống Đa', 'Cầu Giấy', 'Tây Hồ', 'Nam Từ Liêm'];
   return (
     <footer className="bg-primaryDark text-beige">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-14 grid gap-10 md:grid-cols-12">
-        <div className="md:col-span-4">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-14 grid grid-cols-1 gap-10 md:grid-cols-12">
+        <div className="min-w-0 md:col-span-4">
           <Wordmark lang={lang} light large />
           <p className="mt-5 text-[14px] leading-relaxed text-beige/75 max-w-sm">{stext(store.settings, lang, 'footerAbout', 'footerAbout')}</p>
           <a href={FB_URL} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-full border border-beige/30 px-5 py-2.5 text-[13px] font-semibold hover:bg-accentLight hover:border-accentLight hover:text-primaryDark transition-colors">
             <Facebook size={16} /> {t(lang, 'followFb')}
           </a>
         </div>
-        <nav className="md:col-span-2" aria-label={t(lang, 'explore')}>
+        <nav className="min-w-0 md:col-span-2" aria-label={t(lang, 'explore')}>
           <h3 className="text-[11px] font-bold uppercase tracking-[0.28em] text-accentLight">{t(lang, 'explore')}</h3>
           <ul className="mt-4 space-y-2.5 text-[14px]">
             <li><button onClick={() => onNavigate?.({ kind: 'ongoing' })} className="hover:text-sage transition-colors">{t(lang, 'ctaExplore')}</button></li>
@@ -228,13 +228,13 @@ export function Footer({ onNavigate }: { onNavigate?: (s: NavSignal) => void }) 
             <li><button onClick={() => setEventOpen(true)} className="hover:text-accentLight transition-colors">{t(lang, 'submitEvent')}</button></li>
           </ul>
         </nav>
-        <div className="md:col-span-2">
+        <div className="min-w-0 md:col-span-2">
           <h3 className="text-[11px] font-bold uppercase tracking-[0.28em] text-accentLight">{t(lang, 'districts')}</h3>
           <ul className="mt-4 space-y-2.5 text-[14px]">
             {districts.map((d) => <li key={d}><button onClick={() => onNavigate?.({ kind: 'district', district: d })} className="hover:text-sage transition-colors">{d}</button></li>)}
           </ul>
         </div>
-        <div className="md:col-span-4">
+        <div className="min-w-0 md:col-span-4">
           <h3 className="text-[11px] font-bold uppercase tracking-[0.28em] text-accentLight">Chấm Toạ Độ</h3>
           <ul className="mt-4 space-y-3 text-[13.5px]">
             <li><a href="mailto:chamtoado.ajc@gmail.com" className="inline-flex items-start gap-1.5 whitespace-nowrap hover:text-sage transition-colors"><Mail size={14} className="mt-0.5 shrink-0" />chamtoado.ajc@gmail.com</a></li>

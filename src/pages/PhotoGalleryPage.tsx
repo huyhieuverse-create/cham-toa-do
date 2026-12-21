@@ -88,7 +88,7 @@ export default function PhotoGalleryPage() {
           </Link>
         </div>
       ) : (
-        <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {store.photoEssays.map((e, i) => (
             <motion.article key={e.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: (i % 3) * 0.08, duration: 0.5 }}
               className="group bg-white border border-line rounded-3xl overflow-hidden shadow-card hover:shadow-lift transition-shadow">

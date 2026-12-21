@@ -24,7 +24,7 @@ export function PhotoEssaysSection({ limit }: { limit?: number }) {
         </Link>
       </div>
 
-      <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {essays.map((e, i) => (
           <motion.article key={e.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ delay: (i % 3) * 0.08, duration: 0.5 }}
             className="group bg-white border border-line rounded-2xl overflow-hidden shadow-card hover:shadow-lift transition-shadow flex flex-col">
@@ -61,7 +61,7 @@ export function FanpageFeed() {
   const [expanded, setExpanded] = useState(false);
   const posts = expanded ? store.fanPosts : store.fanPosts.slice(0, 8);
   return (
-    <section className="border-y border-line bg-beige2/60">
+    <section className="border-y border-line bg-beige2/60 overflow-x-clip">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-14">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -75,37 +75,37 @@ export function FanpageFeed() {
         </div>
 
         {store.fanPosts.length === 0 ? (
-          <div className="mt-8 rounded-3xl border border-line bg-white p-6 sm:p-8 lg:p-10 shadow-card grid lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7">
+          <div className="mt-8 w-full max-w-full box-border overflow-hidden rounded-3xl border border-line bg-white p-4 sm:p-8 lg:p-10 shadow-card grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            <div className="min-w-0 max-w-full lg:col-span-7">
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-beige2 border border-sage/60 text-primaryAccessible">
                 <Facebook size={24} />
               </span>
-              <h3 className="mt-5 font-brand text-[28px] sm:text-[32px] leading-tight text-primaryDark">
+              <h3 className="mt-5 font-brand text-[28px] sm:text-[32px] leading-tight text-primaryDark break-words">
                 {lang === 'vi' ? 'Kết nối trực tiếp với Fanpage Chấm Toạ Độ' : 'Connect directly with Cham Toa Do on Facebook'}
               </h3>
-              <p className="mt-3 text-[14.5px] leading-relaxed text-meta max-w-xl">
+              <p className="mt-3 text-[14.5px] leading-relaxed text-meta max-w-xl break-words">
                 {lang === 'vi'
                   ? 'Các bài đăng mới nhất, lịch sự kiện tuần và những bộ ảnh văn hoá Hà Nội được cập nhật trực tiếp trên Fanpage chính thức của Chấm Toạ Độ. Nhấn mở Facebook để theo dõi trọn vẹn và trò chuyện cùng đội ngũ biên tập.'
                   : 'Latest posts, weekly event updates and Hanoi cultural photo stories are published on the official Cham Toa Do Facebook Fanpage. Open Facebook to explore and chat with our editorial team.'}
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <a href={FB_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-primaryAccessible text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-primaryDark transition-colors">
-                  <Facebook size={16} /> {lang === 'vi' ? 'Mở Fanpage Chấm Toạ Độ' : 'Open Cham Toa Do Fanpage'}
+                <a href={FB_URL} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-2 rounded-full bg-primaryAccessible text-white px-5 sm:px-6 py-3 text-[13.5px] font-semibold hover:bg-primaryDark transition-colors">
+                  <Facebook size={16} className="shrink-0" /> <span className="break-words">{lang === 'vi' ? 'Mở Fanpage Chấm Toạ Độ' : 'Open Cham Toa Do Fanpage'}</span>
                 </a>
-                <Link to="/chuyen-van-hoa" className="inline-flex items-center gap-2 rounded-full border border-sage/70 bg-beige px-5 py-3 text-[13.5px] font-semibold text-primaryDark hover:border-primary transition-colors">
-                  <Camera size={16} /> {lang === 'vi' ? 'Chuyện văn hoá' : 'Cultural Stories'}
+                <Link to="/chuyen-van-hoa" className="inline-flex max-w-full items-center gap-2 rounded-full border border-sage/70 bg-beige px-5 py-3 text-[13.5px] font-semibold text-primaryDark hover:border-primary transition-colors">
+                  <Camera size={16} className="shrink-0" /> <span className="break-words">{lang === 'vi' ? 'Chuyện văn hoá' : 'Cultural Stories'}</span>
                 </Link>
               </div>
             </div>
 
-            <div className="lg:col-span-5 rounded-2xl border border-sage/60 bg-gradient-to-br from-[#F5F8EC] to-[#E6F1D6] p-5 sm:p-6">
+            <div className="min-w-0 max-w-full box-border overflow-hidden lg:col-span-5 rounded-2xl border border-sage/60 bg-gradient-to-br from-[#F5F8EC] to-[#E6F1D6] p-4 sm:p-6">
               <a
                 href={FB_MESSENGER_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center gap-3 pb-4 border-b border-sage/50"
+                className="group flex min-w-0 max-w-full items-center gap-2.5 sm:gap-3 pb-4 border-b border-sage/50"
               >
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primaryAccessible text-white font-brand text-[20px]">
+                <span className="inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-primaryAccessible text-white font-brand text-[18px] sm:text-[20px]">
                   C
                 </span>
                 <div className="min-w-0 flex-1">
@@ -139,9 +139,9 @@ export function FanpageFeed() {
                     href={`${FB_MESSENGER_URL}?text=${encodeURIComponent(prefill)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-3 rounded-xl border border-sage/50 bg-white/90 px-4 py-3 text-[13.5px] font-semibold text-primaryDark hover:border-primary hover:bg-white transition-colors"
+                    className="flex min-w-0 max-w-full items-center justify-between gap-3 rounded-xl border border-sage/50 bg-white/90 px-3.5 sm:px-4 py-3 text-[13px] sm:text-[13.5px] font-semibold text-primaryDark hover:border-primary hover:bg-white transition-colors"
                   >
-                    <span className="min-w-0">{label}</span>
+                    <span className="min-w-0 flex-1 break-words">{label}</span>
                     <MessageCircle size={15} className="shrink-0 text-primaryAccessible" aria-hidden="true" />
                   </a>
                 ))}

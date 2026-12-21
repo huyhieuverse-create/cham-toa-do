@@ -159,8 +159,8 @@ export default function ArticleDetail() {
       {/* mobile info box */}
       <div className="mt-8 lg:hidden"><InfoBox a={a} /></div>
 
-      <div className="mt-10 grid lg:grid-cols-12 gap-10 items-start">
-        <article className="lg:col-span-8 article-body max-w-none">
+      <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <article className="min-w-0 lg:col-span-8 article-body max-w-none">
           {sections.slice(0, 2).map((s, i) => renderSection(s, i))}
 
           {/* inline gallery (images + videos) */}
@@ -233,7 +233,7 @@ export default function ArticleDetail() {
 
       <section className="mt-16">
         <h2 className="font-serif text-[26px] font-bold text-primary border-b-2 border-primary pb-3">{t(lang, 'related')}</h2>
-        <div className="mt-7 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {relatedFilled.map((r, i) => <ArticleCard key={r.id} a={r} density="medium" index={i} />)}
         </div>
       </section>
@@ -373,7 +373,7 @@ function ArticleReviewsSection({ article }: { article: Article }) {
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <input
             type="text"
             required

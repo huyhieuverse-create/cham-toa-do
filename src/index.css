@@ -10,7 +10,7 @@
   --line: #92CF83;
 }
 
-html { scroll-behavior: smooth; color-scheme: light; }
+html { scroll-behavior: smooth; color-scheme: light; overflow-x: clip; }
 
 /* Brand-only ring/focus colours — overrides Tailwind preflight blue-500 ring default */
 *, ::before, ::after { --tw-ring-color: rgb(146 207 131 / 0.45); }
