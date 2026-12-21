@@ -79,6 +79,16 @@ body {
   animation-play-state: paused;
 }
 
+/* subtle 3-bar equalizer for top-right music player */
+@keyframes ctd-eq {
+  0%, 100% { height: 5px; }
+  50% { height: 14px; }
+}
+.ctd-eq-bar {
+  height: 8px;
+  animation: ctd-eq 0.9s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

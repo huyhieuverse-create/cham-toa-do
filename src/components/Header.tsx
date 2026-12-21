@@ -4,6 +4,7 @@ import { Bookmark, BookOpen, Camera, ChevronDown, Facebook, Menu, MessageSquareH
 import { useApp } from '../context/AppContext';
 import { t, FB_URL } from '../i18n';
 import { Wordmark } from './Logo';
+import MusicPlayer from './MusicPlayer';
 import type { ActiveTab, ExploreSignal } from '../types';
 export type NavSignal = Omit<ExploreSignal, 'ts'>;
 
@@ -181,6 +182,8 @@ export default function Header({ onNavigate, activeTab = 'home' }: { onNavigate?
             <button onClick={() => setEventOpen(true)} className="hidden sm:inline-flex shrink-0 flex-nowrap whitespace-nowrap items-center gap-2 bg-primaryAccessible text-white rounded-full px-4 py-2.5 text-[12.5px] font-semibold hover:bg-primaryDark transition-colors">
               <Send size={15} /> {t(lang, 'submitEvent')}
             </button>
+
+            <MusicPlayer />
 
             <button className="xl:hidden p-2 text-primary" onClick={() => setMobile((v) => !v)} aria-label="Mở menu">{mobile ? <X size={22} /> : <Menu size={22} />}</button>
           </div>
