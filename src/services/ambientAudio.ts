@@ -201,6 +201,26 @@ export class AmbientAudioEngine {
     this.timers.push(window.setInterval(triggerPad, 5200));
   }
 
+  async tryAutoPlay(trackId: string, volume?: number): Promise<boolean> {
+    if (typeof volume === 'number') this.volume = Math.max(0, Math.min(1, volume));
+    try {
+      const ctx = this.ensureContext();
+      if (ctx.state === 'suspended') {
+        await Promise.race([
+          ctx.resume().catch(() => {}),
+          new Promise<void>((resolve) => window.setTimeout(resolve, 250)),
+        ]);
+      }
+      if (ctx.state === 'running') {
+        this.play(trackId, this.volume);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
   play(trackId: string, volume?: number) {
     if (typeof volume === 'number') this.volume = Math.max(0, Math.min(1, volume));
     const ctx = this.ensureContext();

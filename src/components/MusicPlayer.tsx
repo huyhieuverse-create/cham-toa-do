@@ -75,6 +75,7 @@ interface PersistedMusic {
   volume: number;
   builtInId: string;
   queue: SavedYtItem[];
+  autoPlay: boolean;
 }
 
 function loadPersisted(): PersistedMusic {
@@ -86,12 +87,13 @@ function loadPersisted(): PersistedMusic {
         volume: typeof p.volume === 'number' ? Math.max(0, Math.min(100, p.volume)) : 55,
         builtInId: typeof p.builtInId === 'string' && p.builtInId ? p.builtInId : BUILT_IN_TRACKS[0].id,
         queue: Array.isArray(p.queue) ? p.queue.slice(0, 8) : [],
+        autoPlay: typeof p.autoPlay === 'boolean' ? p.autoPlay : true,
       };
     }
   } catch {
     /* ignore */
   }
-  return { volume: 55, builtInId: BUILT_IN_TRACKS[0].id, queue: [] };
+  return { volume: 55, builtInId: BUILT_IN_TRACKS[0].id, queue: [], autoPlay: true };
 }
 
 function savePersisted(data: PersistedMusic) {
@@ -135,6 +137,7 @@ export default function MusicPlayer() {
   const [muted, setMuted] = useState(false);
 
   const [builtInId, setBuiltInId] = useState(initial.current.builtInId);
+  const [autoPlay, setAutoPlay] = useState(initial.current.autoPlay);
   const [queue, setQueue] = useState<SavedYtItem[]>(initial.current.queue);
   const [activeYtIndex, setActiveYtIndex] = useState<number>(-1);
   const [ytActiveKind, setYtActiveKind] = useState<'video' | 'playlist' | null>(null);
@@ -164,15 +167,60 @@ export default function MusicPlayer() {
   mutedRef.current = muted;
   const langRef = useRef(lang);
   langRef.current = lang;
+  const builtInIdRef = useRef(builtInId);
+  builtInIdRef.current = builtInId;
+  const userControlledRef = useRef(false);
 
   useEffect(() => {
-    savePersisted({ volume, builtInId, queue });
-  }, [volume, builtInId, queue]);
+    savePersisted({ volume, builtInId, queue, autoPlay });
+  }, [volume, builtInId, queue, autoPlay]);
 
   useEffect(() => {
     const engine = new AmbientAudioEngine();
     ambientRef.current = engine;
+    let cancelled = false;
+    let unlockBound = false;
+
+    const cleanupUnlock = () => {
+      if (!unlockBound) return;
+      unlockBound = false;
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('touchstart', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+    };
+
+    const onFirstGesture = (e: Event) => {
+      const target = e.target as Node | null;
+      if (target && (panelRef.current?.contains(target) || triggerRef.current?.contains(target))) {
+        return;
+      }
+      cleanupUnlock();
+      if (cancelled || userControlledRef.current) return;
+      ytPlayerRef.current?.pauseVideo();
+      const id = builtInIdRef.current;
+      setActiveSource('builtin');
+      engine.play(id, mutedRef.current ? 0 : volumeRef.current / 100);
+      setIsPlaying(true);
+    };
+
+    if (initial.current.autoPlay) {
+      void engine.tryAutoPlay(initial.current.builtInId, initial.current.volume / 100).then((started) => {
+        if (cancelled || userControlledRef.current) return;
+        if (started) {
+          setActiveSource('builtin');
+          setIsPlaying(true);
+        } else {
+          unlockBound = true;
+          window.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
+          window.addEventListener('touchstart', onFirstGesture, { capture: true, passive: true });
+          window.addEventListener('keydown', onFirstGesture, { capture: true, passive: true });
+        }
+      });
+    }
+
     return () => {
+      cancelled = true;
+      cleanupUnlock();
       engine.dispose();
       ambientRef.current = null;
       ytPlayerRef.current?.destroy?.();
@@ -205,6 +253,7 @@ export default function MusicPlayer() {
 
   const playBuiltInTrack = useCallback(
     (id: string) => {
+      userControlledRef.current = true;
       ytPlayerRef.current?.pauseVideo();
       setBuiltInId(id);
       setActiveSource('builtin');
@@ -216,6 +265,7 @@ export default function MusicPlayer() {
   );
 
   const toggleBuiltInPlay = useCallback(() => {
+    userControlledRef.current = true;
     if (activeSource === 'builtin' && isPlaying) {
       stopAmbient();
       setIsPlaying(false);
@@ -381,6 +431,7 @@ export default function MusicPlayer() {
 
   const playYouTubeFromParsed = useCallback(
     async (parsed: ParsedYouTube, addToQueue = true) => {
+      userControlledRef.current = true;
       stopAmbient();
       setTab('youtube');
       setActiveSource('youtube');
@@ -499,6 +550,7 @@ export default function MusicPlayer() {
   }, [handlePlayInput, lang, showToast]);
 
   const toggleYtPlay = useCallback(() => {
+    userControlledRef.current = true;
     const p = ytPlayerRef.current;
     if (!p || !ytReadyRef.current) {
       if (queue.length > 0) {
@@ -890,6 +942,32 @@ export default function MusicPlayer() {
           <span className="w-8 shrink-0 text-right text-[11px] font-bold text-meta tabular">
             {muted ? 0 : volume}%
           </span>
+        </div>
+
+        {/* Auto-play on visit toggle */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <span className="text-[12px] font-semibold text-primaryDark">
+            {lang === 'vi' ? 'Tự phát khi vào trang' : 'Auto-play on visit'}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoPlay}
+            onClick={() => {
+              const next = !autoPlay;
+              setAutoPlay(next);
+              if (!next) userControlledRef.current = true;
+            }}
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+              autoPlay ? 'bg-primaryAccessible' : 'bg-line'
+            }`}
+          >
+            <span
+              className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                autoPlay ? 'translate-x-[18px]' : 'translate-x-[3px]'
+              }`}
+            />
+          </button>
         </div>
       </div>
     </>
