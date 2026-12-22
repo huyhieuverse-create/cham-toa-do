@@ -4035,11 +4035,12 @@ export const DOC_ARTICLES: Article[] = [
       "vi": "Địa chỉ: Số 66 Nguyễn Thái Học, phường Ba Đình, Hà Nội. Giờ mở cửa: 08:30–17:00, từ thứ Ba đến Chủ nhật. Bảo tàng đóng cửa vào thứ Hai. Giá vé tham khảo: Người lớn: 40.000 đồng/người. Học sinh, sinh viên: 20.000 đồng/người. Trẻ em từ 6 đến 16 tuổi: 10.000 đồng/người. Trẻ em dưới 6 tuổi và một số đối tượng đặc biệt: Miễ",
       "en": "Open to visitors year-round. Please verify opening days before visiting."
     },
-    "heroImage": "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=1200&q=80",
+    "heroImage": "assets/articles/bt-mtvn-official.jpg",
     "gallery": [
       {
-        "src": "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=1200&q=80",
-        "caption": "Bảo tàng Mỹ thuật Việt Nam – Nơi lưu giữ vẻ đẹp và tâm hồn nghệ thuật Việt"
+        "src": "assets/articles/bt-mtvn-official.jpg",
+        "caption": "Bảo tàng Mỹ thuật Việt Nam – Tranh sơn mài “Phong cảnh” của Nguyễn Gia Trí (Ảnh: Bảo tàng Mỹ thuật Việt Nam / vnfam.vn)",
+        "orientation": "landscape"
       }
     ],
     "articleSections": [
@@ -4306,11 +4307,12 @@ export const DOC_ARTICLES: Article[] = [
       "vi": "Địa chỉ: Cơ sở 1: Số 1 Tràng Tiền, phường Cửa Nam, Hà Nội. Cơ sở 2: Số 216 Trần Quang Khải, phường Hoàn Kiếm, Hà Nội. Giờ tham quan: Buổi sáng: 08:00–12:00. Buổi chiều: 13:30–17:00. Theo lịch công bố trên website, bảo tàng mở cửa từ thứ Ba đến Chủ nhật, nghỉ thứ Hai. Lưu ý quan trọng: Cơ sở 1 tại số 1 Tràng Tiền tạm th",
       "en": "Open to visitors year-round. Please verify opening days before visiting."
     },
-    "heroImage": "https://images.unsplash.com/photo-1554907984-15263bfd63bd?q=80&w=1400&auto=format&fit=crop",
+    "heroImage": "assets/articles/bt-lsqg-official.jpg",
     "gallery": [
       {
-        "src": "https://images.unsplash.com/photo-1554907984-15263bfd63bd?q=80&w=1400&auto=format&fit=crop",
-        "caption": "Bảo tàng Lịch sử Quốc gia – Hành trình khám phá nghìn năm lịch sử Việt Nam"
+        "src": "assets/articles/bt-lsqg-official.jpg",
+        "caption": "Bảo tàng Lịch sử Quốc gia tại số 1 Tràng Tiền, Hà Nội (Ảnh: Wikimedia Commons / tư liệu kiến trúc)",
+        "orientation": "landscape"
       }
     ],
     "articleSections": [

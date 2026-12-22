@@ -220,11 +220,23 @@ function migrateStore(p: StoreData): StoreData {
     p.articles = [...docBySlug.values(), ...updated];
   }
 
-  // Heal known dead (404) Unsplash URLs in cached localStorage / Supabase site_store blobs
+  // Heal known dead (404) Unsplash URLs and replace museum stock placeholders with official assets
   const DEAD_UNSPLASH_FIX: Record<string, string> = {
-    'photo-1565060169194-19fabf63012c': 'https://images.unsplash.com/photo-1554907984-15263bfd63bd?q=80&w=1400&auto=format&fit=crop',
-    'photo-1481253127861-534498909948': 'https://images.unsplash.com/photo-1554907984-15263bfd63bd?q=80&w=1400&auto=format&fit=crop',
+    'photo-1565060169194-19fabf63012c': 'assets/articles/bt-lsqg-official.jpg',
+    'photo-1481253127861-534498909948': 'assets/articles/bt-lsqg-official.jpg',
     'photo-1557672172-298b5152cfdd': 'https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=1400&auto=format&fit=crop',
+  };
+  const MUSEUM_OFFICIAL_FIX: Record<string, { src: string; caption: string; match: RegExp }> = {
+    'bao-tang-my-thuat-viet-nam': {
+      src: 'assets/articles/bt-mtvn-official.jpg',
+      caption: 'Bảo tàng Mỹ thuật Việt Nam – Tranh sơn mài “Phong cảnh” của Nguyễn Gia Trí (Ảnh: Bảo tàng Mỹ thuật Việt Nam / vnfam.vn)',
+      match: /images\.unsplash\.com/i,
+    },
+    'bao-tang-lich-su-quoc-gia': {
+      src: 'assets/articles/bt-lsqg-official.jpg',
+      caption: 'Bảo tàng Lịch sử Quốc gia tại số 1 Tràng Tiền, Hà Nội (Ảnh: Wikimedia Commons / tư liệu kiến trúc)',
+      match: /images\.unsplash\.com/i,
+    },
   };
   const repairImgUrl = (url: string): string => {
     if (!url) return url;
@@ -234,6 +246,17 @@ function migrateStore(p: StoreData): StoreData {
     return url;
   };
   p.articles = p.articles.map((a) => {
+    const mfix = MUSEUM_OFFICIAL_FIX[a.slug];
+    if (mfix && mfix.match.test(a.heroImage || '')) {
+      return {
+        ...a,
+        heroImage: mfix.src,
+        heroOrientation: 'landscape',
+        gallery: (a.gallery || []).length
+          ? a.gallery.map((g, i) => (i === 0 && mfix.match.test(g.src || '') ? { ...g, src: mfix.src, caption: mfix.caption, orientation: 'landscape' } : g))
+          : [{ src: mfix.src, caption: mfix.caption, orientation: 'landscape' }],
+      };
+    }
     const nextHero = repairImgUrl(a.heroImage);
     let galleryChanged = false;
     const nextGallery = (a.gallery || []).map((g) => {
