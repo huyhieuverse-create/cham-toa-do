@@ -1,5 +1,6 @@
 import type { Article, CommunityReview, PhotoEssay, FanPost, StoreData, LocalizedText } from '../types';
 import { ARTICLE_COORDS } from './geo';
+import { DOC_ARTICLES } from './docArticles';
 
 /** Reliable Unsplash photo pool (museum / architecture / art / Vietnam / craft). SafeImage component provides graceful fallback if any URL fails.
  *  TODO (asset replacement): stock photos still generic for slugs — bao-tang-ha-noi (not the actual inverted pyramid),
@@ -573,7 +574,15 @@ export function seedArticles(): Article[] {
   Object.assign(bySlug('trung-tam-22-hang-buom'), { startDate: '2026-10-01', endDate: '2027-03-31' });
   Object.assign(bySlug('complex-01'), { startDate: '2026-12-01', endDate: '2027-01-31' });
   Object.assign(bySlug('khong-gian-checkpoint'), { startDate: '2026-11-01', endDate: '2027-01-31' });
-  return list;
+  // Merge all 34 real Google Doc articles (replacing matching museum slugs, prepending new ones).
+  const docBySlug = new Map(DOC_ARTICLES.map((a) => [a.slug, { ...a, views: 0 }]));
+  const updatedExisting = list.map((a) => {
+    const doc = docBySlug.get(a.slug);
+    if (!doc) return a;
+    docBySlug.delete(a.slug);
+    return { ...doc, views: 0 };
+  });
+  return [...docBySlug.values(), ...updatedExisting];
 }
 
 export function seedEssays(): PhotoEssay[] {
@@ -642,6 +651,6 @@ export function seedStore(): StoreData {
   return {
     articles: seedArticles(), photoEssays: seedEssays(), fanPosts: seedFanPosts(), reviews: seedReviews(), settings: defaultSettings(),
     announcement: { enabled: true, textVi: 'Triển lãm nghệ thuật tại VCCA mở cửa miễn phí, tour đêm Văn Miếu và các sự kiện cuối năm đã cập nhật!', textEn: 'Free entry at VCCA exhibitions, Van Mieu night tours and year-end events are now updated!', url: '#dia-diem' },
-    version: 4,
+    version: 6,
   };
 }

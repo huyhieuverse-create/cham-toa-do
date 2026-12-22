@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Film, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { isVideoMedia } from '../services/mediaStorage';
+import { resolveAssetUrl } from './Logo';
 import { t } from '../i18n';
 
 export default function Lightbox() {
@@ -57,10 +58,10 @@ export default function Lightbox() {
               {isVideoMedia(images[idx]) ? (
                 <motion.div key={idx} initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -60 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                   className="max-h-full max-w-full flex items-center justify-center">
-                  <video src={images[idx].src} controls playsInline preload="metadata" className="max-h-[75vh] max-w-full rounded-lg shadow-2xl bg-black" />
+                  <video src={resolveAssetUrl(images[idx].src)} controls playsInline preload="metadata" className="max-h-[75vh] max-w-full rounded-lg shadow-2xl bg-black" />
                 </motion.div>
               ) : (
-                <motion.img key={idx} src={images[idx].src} alt={images[idx].caption}
+                <motion.img key={idx} src={resolveAssetUrl(images[idx].src)} alt={images[idx].caption}
                   initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -60 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                   className="max-h-full max-w-full object-contain rounded-lg shadow-2xl select-none"
                   draggable={false} onError={(e) => { (e.target as HTMLImageElement).style.opacity = '0.25'; }} />
@@ -79,7 +80,7 @@ export default function Lightbox() {
                   {isVideoMedia(im) ? (
                     <span className="flex h-full w-full items-center justify-center bg-black text-white"><Film size={18} /></span>
                   ) : (
-                    <img src={im.src} alt="" className="w-full h-full object-cover" loading="lazy" />
+                    <img src={resolveAssetUrl(im.src)} alt="" className="w-full h-full object-cover" loading="lazy" />
                   )}
                 </button>
               ))}

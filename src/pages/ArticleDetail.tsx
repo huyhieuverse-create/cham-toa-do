@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Bookmark, Camera, Clock, ExternalLink, Facebook, Film, Link2, MapPin, MessageSquare, Send, Share2, Star, Tag, Ticket, CalendarDays, Compass } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { loc, t, FB_URL, displayDates } from '../i18n';
-import { SafeImage } from '../components/Logo';
+import { resolveAssetUrl, SafeImage } from '../components/Logo';
 import { Badges, BookmarkBtn, ArticleCard } from '../components/Hero';
 import { isVideoMedia } from '../services/mediaStorage';
 import { addCommunityReview, addReviewComment, getArticleViews, recordArticleView, subscribeViews } from '../services/contentStore';
@@ -18,15 +18,24 @@ function renderRich(text: string) {
     return seg;
   });
 }
-function Paragraphs({ text }: { text: string }) {
+function Paragraphs({ text, onOpenImage }: { text: string; onOpenImage?: (src: string, caption: string) => void }) {
   return <>{text.split(/\n\s*\n/).filter(Boolean).map((p, i) => {
     const t = p.trim();
     const img = t.match(/^!\[([^\]]*)\]\((.+)\)$/s);
     if (img) {
+      const cap = img[1].trim();
+      const rawSrc = img[2].trim();
       return (
         <figure key={i} className="!my-7">
-          <SafeImage src={img[2].trim()} alt={img[1].trim()} className="w-full max-h-[520px] object-cover rounded-3xl border border-line" />
-          {img[1].trim() && <figcaption className="mt-2.5 text-center text-[12.5px] italic text-meta">{img[1].trim()}</figcaption>}
+          <button
+            type="button"
+            onClick={() => onOpenImage?.(rawSrc, cap)}
+            className="block w-full text-left group cursor-zoom-in rounded-3xl overflow-hidden border border-line bg-beige2"
+            title={cap || undefined}
+          >
+            <SafeImage src={rawSrc} alt={cap} className="w-full max-h-[580px] object-cover transition-transform duration-500 group-hover:scale-[1.015]" />
+          </button>
+          {cap && <figcaption className="mt-2.5 text-center text-[12.5px] italic text-meta leading-relaxed">{cap}</figcaption>}
         </figure>
       );
     }
@@ -43,9 +52,9 @@ function Paragraphs({ text }: { text: string }) {
     return <p key={i}>{lines.map((line, li) => (<span key={li}>{li > 0 && <br />}{renderRich(line)}</span>))}</p>;
   })}</>;
 }
-function BodyParas({ paras }: { paras: LocalizedText[] }) {
+function BodyParas({ paras, onOpenImage }: { paras: LocalizedText[]; onOpenImage?: (src: string, caption: string) => void }) {
   const { lang } = useApp();
-  return <>{(paras || []).map((p, i) => <Paragraphs key={i} text={loc(lang, p)} />)}</>;
+  return <>{(paras || []).map((p, i) => <Paragraphs key={i} text={loc(lang, p)} onOpenImage={onOpenImage} />)}</>;
 }
 
 function InfoBox({ a }: { a: Article }) {
@@ -114,12 +123,21 @@ export default function ArticleDetail() {
   }
 
   const sections = a.articleSections || [];
+  const hasInlineImages = sections.some((s) => (s.body || []).some((p) => /^!\[/.test(loc(lang, p).trim())));
   const notes = [t(lang, 'part1note'), t(lang, 'part2note'), t(lang, 'part3note'), t(lang, 'part4note')];
+  const openInlineImage = (rawSrc: string, caption: string) => {
+    const idx = a.gallery.findIndex((g) => g.src === rawSrc);
+    if (idx >= 0) openLightbox(a.gallery, idx, loc(lang, a.title));
+    else openLightbox([{ src: rawSrc, caption }], 0, loc(lang, a.title));
+  };
   const renderSection = (s: (typeof sections)[number], i: number) => (
     <section key={i} className="mb-10">
-      <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-primary">{notes[i] || ''}</p>
-      <h2 className="mt-2 font-brand text-[26px] sm:text-[30px] leading-tight font-normal text-primaryDark flex items-baseline gap-3"><span className="text-primary tabular text-[18px]">{String(i + 1).padStart(2, '0')}</span>{loc(lang, s.heading)}</h2>
-      <div className="mt-4"><BodyParas paras={s.body} /></div>
+      {!hasInlineImages && notes[i] && <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-primary">{notes[i]}</p>}
+      <h2 className={`${!hasInlineImages && notes[i] ? 'mt-2' : ''} font-brand text-[26px] sm:text-[30px] leading-tight font-normal text-primaryDark flex items-baseline gap-3`}>
+        <span className="text-primary tabular text-[18px]">{String(i + 1).padStart(2, '0')}</span>
+        {loc(lang, s.heading)}
+      </h2>
+      <div className="mt-4"><BodyParas paras={s.body} onOpenImage={openInlineImage} /></div>
       {s.caption && <p className="mt-1 text-[12px] italic text-meta flex items-center gap-1.5"><Camera size={12} className="text-primary shrink-0" />{s.caption}</p>}
     </section>
   );
@@ -136,6 +154,42 @@ export default function ArticleDetail() {
     showToast(t(lang, 'copied'));
   };
   const fbShare = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`;
+
+  const galleryBlock = a.gallery.length > 0 ? (
+    <div className="my-10">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        {a.gallery.map((g, i) => {
+          const isVid = isVideoMedia(g);
+          if (isVid) {
+            return (
+              <figure key={i} className="col-span-2 md:col-span-3 rounded-2xl overflow-hidden border border-line bg-black">
+                <video
+                  src={resolveAssetUrl(g.src)}
+                  poster={g.poster ? resolveAssetUrl(g.poster) : undefined}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="w-full max-h-[540px] object-contain bg-black"
+                />
+                {g.caption && (
+                  <figcaption className="flex items-center gap-1.5 bg-white px-4 py-2.5 text-[12.5px] text-meta">
+                    <Film size={13} className="text-primary shrink-0" />{g.caption}
+                  </figcaption>
+                )}
+              </figure>
+            );
+          }
+          return (
+            <button key={i} onClick={() => openLightbox(a.gallery, i, loc(lang, a.title))} className="img-zoom group relative rounded-2xl overflow-hidden border border-line text-left" title={g.caption}>
+              <SafeImage src={g.src} alt={g.caption} ratioClass="aspect-[4/3]" className="w-full h-full object-cover" />
+              {i === 0 && g.caption && <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-primaryDark/70 to-transparent text-white text-[12px] px-4 pb-3 pt-8">{g.caption}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2.5 text-[11.5px] text-meta italic flex items-center gap-1.5"><Share2 size={12} />{lang === 'vi' ? 'Nhấp vào ảnh để xem fullscreen, duyệt bằng phím ← → hoặc vuốt trên điện thoại.' : 'Click a photo for fullscreen; browse with ← → keys or swipe.'}</p>
+    </div>
+  ) : null;
 
   return (
     <main className="mx-auto max-w-7xl px-4 sm:px-6 pb-20">
@@ -173,45 +227,18 @@ export default function ArticleDetail() {
 
       <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         <article className="min-w-0 lg:col-span-8 article-body max-w-none">
-          {sections.slice(0, 2).map((s, i) => renderSection(s, i))}
-
-          {/* inline gallery (images + videos) */}
-          <div className="my-10">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {a.gallery.map((g, i) => {
-                const isVid = isVideoMedia(g);
-                if (isVid) {
-                  return (
-                    <figure key={i} className="col-span-2 md:col-span-3 rounded-2xl overflow-hidden border border-line bg-black">
-                      <video
-                        src={g.src}
-                        poster={g.poster}
-                        controls
-                        playsInline
-                        preload="metadata"
-                        className="w-full max-h-[540px] object-contain bg-black"
-                      />
-                      {g.caption && (
-                        <figcaption className="flex items-center gap-1.5 bg-white px-4 py-2.5 text-[12.5px] text-meta">
-                          <Film size={13} className="text-primary shrink-0" />{g.caption}
-                        </figcaption>
-                      )}
-                    </figure>
-                  );
-                }
-                return (
-                  <button key={i} onClick={() => openLightbox(a.gallery, i, loc(lang, a.title))} className="img-zoom group relative rounded-2xl overflow-hidden border border-line text-left" title={g.caption}>
-                    <SafeImage src={g.src} alt={g.caption} ratioClass="aspect-[4/3]" className="w-full h-full object-cover" />
-                    {i === 0 && g.caption && <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-primaryDark/70 to-transparent text-white text-[12px] px-4 pb-3 pt-8">{g.caption}</span>}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-2.5 text-[11.5px] text-meta italic flex items-center gap-1.5"><Share2 size={12} />{lang === 'vi' ? 'Nhấp vào ảnh để xem fullscreen, duyệt bằng phím ← → hoặc vuốt trên điện thoại.' : 'Click a photo for fullscreen; browse with ← → keys or swipe.'}</p>
-          </div>
-
-          {sections.slice(2, 3).map((s, i) => renderSection(s, i + 2))}
-          {(a.visitorTips || []).length === 0 && sections.slice(3).map((s, i) => renderSection(s, i + 3))}
+          {hasInlineImages ? (
+            <>
+              {sections.map((s, i) => renderSection(s, i))}
+              {galleryBlock}
+            </>
+          ) : (
+            <>
+              {sections.slice(0, 2).map((s, i) => renderSection(s, i))}
+              {galleryBlock}
+              {sections.slice(2).map((s, i) => renderSection(s, i + 2))}
+            </>
+          )}
 
           {(a.visitorTips || []).length > 0 && (
             <div className="mb-10 rounded-3xl border border-sage/50 bg-beige2/60 p-5 sm:p-6">

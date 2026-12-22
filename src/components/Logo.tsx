@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
 
+/** Resolves relative public asset paths (e.g. "assets/articles/x.jpg") safely under any Vite BASE_URL. */
+export function resolveAssetUrl(src: string): string {
+  if (!src) return '';
+  if (/^(https?:|data:|blob:)/i.test(src)) return src;
+  const base = import.meta.env.BASE_URL || '/';
+  if (src.startsWith(base)) return src;
+  return `${base}${src.replace(/^\/+/, '')}`;
+}
+
 /** CHẤM TOẠ ĐỘ coordinate mark — isolated component, easy to swap later. */
 export function LogoMark({ size = 40 }: { size?: number }) {
   return (
@@ -42,7 +51,8 @@ export function Wordmark({ lang = 'vi', light = false, large = false }: { lang?:
 export function SafeImage({ src, alt = '', className = '', ratioClass = '' }: { src: string; alt?: string; className?: string; ratioClass?: string }) {
   const [err, setErr] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  if (err || !src) {
+  const resolved = resolveAssetUrl(src);
+  if (err || !resolved) {
     return (
       <div className={`flex items-center justify-center bg-gradient-to-br from-primary via-accent to-accentLight ${ratioClass} ${className}`} aria-label={alt}>
         <svg width="56" height="56" viewBox="0 0 64 64" opacity="0.85"><circle cx="32" cy="32" r="17" fill="none" stroke="#F5F8EC" strokeWidth="3" /><circle cx="32" cy="32" r="5.5" fill="#F5F8EC" /></svg>
@@ -51,7 +61,7 @@ export function SafeImage({ src, alt = '', className = '', ratioClass = '' }: { 
   }
   return (
     <div className={`bg-beige2 ${ratioClass} overflow-hidden`}>
-      <img src={src} alt={alt} loading="lazy" onError={() => setErr(true)} onLoad={() => setLoaded(true)}
+      <img src={resolved} alt={alt} loading="lazy" onError={() => setErr(true)} onLoad={() => setLoaded(true)}
         className={`${className} ${loaded ? 'opacity-100' : 'opacity-0'} transition-opacity duration-700`} />
     </div>
   );

@@ -1,5 +1,6 @@
 import type { StoreData, Article, CommunityReview, ReviewComment, PhotoEssay, FanPost, SiteSettings, FbSyncSettings } from '../types';
 import { seedStore, defaultSettings } from '../data/seed';
+import { DOC_ARTICLES } from '../data/docArticles';
 import { cloudEnabled, fetchArticleViews, fetchStoreRow, pushStoreRow, insertSubmission, fetchSubmissions, updateSubmissionStatus, getAccessToken, incrementArticleView } from './supabase';
 import { ARTICLE_COORDS } from '../data/geo';
 
@@ -207,7 +208,19 @@ function migrateStore(p: StoreData): StoreData {
     p.articles = p.articles.map((a) => ({ ...a, views: 0 }));
   }
 
-  p.version = 5;
+  if ((p.version || 0) < 6) {
+    // Import all 34 curated articles (text, headings & real inline photos) from the Google Doc.
+    const docBySlug = new Map(DOC_ARTICLES.map((a) => [a.slug, { ...a, views: 0 }]));
+    const updated = p.articles.map((a) => {
+      const doc = docBySlug.get(a.slug);
+      if (!doc) return a;
+      docBySlug.delete(a.slug);
+      return { ...doc, views: a.views || 0 };
+    });
+    p.articles = [...docBySlug.values(), ...updated];
+  }
+
+  p.version = 6;
   return p;
 }
 
