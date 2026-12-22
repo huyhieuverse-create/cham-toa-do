@@ -11,8 +11,9 @@ import { addCommunityReview, addReviewComment } from '../services/contentStore';
 import type { Article, CommunityReview, LocalizedText, ReviewComment } from '../types';
 
 function renderRich(text: string) {
-  return text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g).map((seg, i) => {
+  return text.split(/(\*\*[^*]+\*\*|__[^_\n]+__|\*[^*\n]+\*)/g).map((seg, i) => {
     if (seg.startsWith('**') && seg.endsWith('**')) return <strong key={i}>{seg.slice(2, -2)}</strong>;
+    if (seg.startsWith('__') && seg.endsWith('__') && seg.length > 4) return <u key={i}>{seg.slice(2, -2)}</u>;
     if (seg.startsWith('*') && seg.endsWith('*') && seg.length > 2) return <em key={i}>{seg.slice(1, -1)}</em>;
     return seg;
   });

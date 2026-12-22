@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, Camera, Check, ChevronLeft, Copy, Download, ExternalLink, Facebook, FileJson, Lock, LogOut, Plus, RefreshCw, RotateCcw, Save, Search, Trash2, Upload, Webhook, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Camera, Check, ChevronLeft, Copy, Download, ExternalLink, Facebook, FileJson, Lock, LogOut, Plus, RefreshCw, RotateCcw, Save, Search, Trash2, Undo2, Upload, Webhook, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { t, loc, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
 import type { Article, CategoryKey, CommunityReview, PhotoEssay, FanPost } from '../types';
@@ -40,6 +40,21 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
   const [pass, setPass] = useState('');
   const [email, setEmail] = useState('');
   const [contribs, setContribs] = useState<Contribution[]>(() => getMergedContributions());
+  const [adminUndoStack, setAdminUndoStack] = useState<{ label: string; undo: () => Promise<void> | void }[]>([]);
+  const pushAdminUndo = (label: string, undo: () => Promise<void> | void) => {
+    setAdminUndoStack((prev) => [{ label, undo }, ...prev].slice(0, 30));
+  };
+  const runAdminUndo = async () => {
+    const [top, ...rest] = adminUndoStack;
+    if (!top) return;
+    setAdminUndoStack(rest);
+    try {
+      await top.undo();
+      showToast(`${lang === 'vi' ? 'Đã hoàn tác: ' : 'Undone: '}${top.label}`);
+    } catch {
+      showToast(lang === 'vi' ? 'Không thể hoàn tác thao tác này' : 'Could not undo this action');
+    }
+  };
   const [queueLoading, setQueueLoading] = useState(false);
   const [editingContribId, setEditingContribId] = useState<string | null>(null);
   const [queueCat, setQueueCat] = useState<'' | CategoryKey>('');
@@ -91,6 +106,25 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
     loadQueue(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
+
+  // Global Ctrl+Z undo for Admin actions when not inside ArticleEditor or text fields
+  useEffect(() => {
+    if (draft) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable || target?.closest('[contenteditable="true"]')) return;
+      if (adminUndoStack.length === 0) return;
+      e.preventDefault();
+      runAdminUndo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, adminUndoStack]);
 
   const reloadFbDrafts = () => {
     if (!cloud || !supaUser) return;
@@ -203,8 +237,11 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
   const onCoverFile = async (f: File | undefined) => { if (!f || !draft) return; const url = await fileToCompressedDataUrl(f); setDraft({ ...draft, heroImage: url }); };
   const onFanFile = async (f: File | undefined) => { if (!f || !fanDraft) return; const url = await fileToCompressedDataUrl(f); setFanDraft({ ...fanDraft, image: url }); };
   const moveFan = (i: number, dir: -1 | 1) => {
+    const prevPosts = [...store.fanPosts];
     const posts = [...store.fanPosts]; const j = i + dir; if (j < 0 || j >= posts.length) return;
-    [posts[i], posts[j]] = [posts[j], posts[i]]; saveFanPosts(posts);
+    [posts[i], posts[j]] = [posts[j], posts[i]];
+    pushAdminUndo('sắp xếp Fanpage Feed', () => saveFanPosts(prevPosts));
+    saveFanPosts(posts);
   };
   const onGalleryFiles = async (files: FileList | null) => {
     if (!files || !draft) return;
@@ -262,6 +299,13 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
             <button onClick={() => setLang('vi')} className={`px-2.5 py-1 rounded-full ${lang === 'vi' ? 'bg-primary text-white' : 'text-meta'}`}>VI</button>
             <button onClick={() => setLang('en')} className={`px-2.5 py-1 rounded-full ${lang === 'en' ? 'bg-primary text-white' : 'text-meta'}`}>EN</button>
           </div>
+          {adminUndoStack.length > 0 && !draft && (
+            <button type="button" onClick={runAdminUndo}
+              title={`${lang === 'vi' ? 'Hoàn tác' : 'Undo'}: ${adminUndoStack[0].label} (Ctrl+Z)`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-sage/70 bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primary">
+              <Undo2 size={14} /> <span className="hidden sm:inline">{lang === 'vi' ? 'Hoàn tác' : 'Undo'}</span>
+            </button>
+          )}
           {onExitToPreview ? (
             <button type="button" onClick={onExitToPreview} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent"><ChevronLeft size={14} /> {lang === 'vi' ? 'Xem giao diện trang chủ' : 'Homepage preview'}</button>
           ) : (
@@ -327,7 +371,13 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                 </div>
                 <div className="flex gap-2 shrink-0">
                   <button onClick={() => { setEditingContribId(null); setDraft(JSON.parse(JSON.stringify(a))); }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">{t(lang, 'edit')}</button>
-                  <button onClick={() => { if (window.confirm(t(lang, 'confirmDel'))) { deleteArticle(a.id); showToast(lang === 'vi' ? 'Đã xoá' : 'Deleted'); } }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
+                  <button onClick={() => {
+                    if (!window.confirm(t(lang, 'confirmDel'))) return;
+                    const backup = JSON.parse(JSON.stringify(a));
+                    deleteArticle(a.id);
+                    pushAdminUndo(`xoá bài “${a.title.vi}”`, () => upsertArticle(backup));
+                    showToast(lang === 'vi' ? 'Đã xoá (Ctrl+Z để hoàn tác)' : 'Deleted');
+                  }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
                 </div>
               </div>
             ))}
@@ -355,7 +405,13 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                 <div className="flex-1 min-w-0"><p className="font-serif text-[16.5px] font-bold truncate">{loc(lang, e.title)}</p><p className="text-[12px] text-meta">{e.location} · {e.gallery.length} {lang === 'vi' ? 'ảnh' : 'photos'} · /bo-anh</p></div>
                 <div className="flex gap-2 shrink-0">
                   <button onClick={() => setEssayDraft(JSON.parse(JSON.stringify(e)))} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">{t(lang, 'edit')}</button>
-                  <button onClick={() => { if (window.confirm(t(lang, 'confirmDel'))) { deleteEssay(e.id); showToast(lang === 'vi' ? 'Đã xoá' : 'Deleted'); } }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
+                  <button onClick={() => {
+                    if (!window.confirm(t(lang, 'confirmDel'))) return;
+                    const backup = JSON.parse(JSON.stringify(e));
+                    deleteEssay(e.id);
+                    pushAdminUndo(`xoá bộ ảnh “${e.title.vi}”`, () => upsertEssay(backup));
+                    showToast(lang === 'vi' ? 'Đã xoá (Ctrl+Z để hoàn tác)' : 'Deleted');
+                  }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
                 </div>
               </div>
             ))}
@@ -404,7 +460,13 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                   <button title="Lên" onClick={() => moveFan(i, -1)} className="p-2 rounded-lg border border-line text-primary hover:border-accent"><ArrowUp size={14} /></button>
                   <button title="Xuống" onClick={() => moveFan(i, 1)} className="p-2 rounded-lg border border-line text-primary hover:border-accent"><ArrowDown size={14} /></button>
                   <button onClick={() => setFanDraft(JSON.parse(JSON.stringify(p)))} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">{t(lang, 'edit')}</button>
-                  <button onClick={() => { if (window.confirm(t(lang, 'confirmDel'))) { deleteFanPost(p.id); showToast(lang === 'vi' ? 'Đã xoá' : 'Deleted'); } }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
+                  <button onClick={() => {
+                    if (!window.confirm(t(lang, 'confirmDel'))) return;
+                    const backup = JSON.parse(JSON.stringify(p));
+                    deleteFanPost(p.id);
+                    pushAdminUndo('xoá bài Fanpage', () => upsertFanPost(backup));
+                    showToast(lang === 'vi' ? 'Đã xoá (Ctrl+Z để hoàn tác)' : 'Deleted');
+                  }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
                 </div>
               </div>
             ))}
@@ -591,7 +653,12 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
               <h2 className="font-serif text-[22px] font-bold text-primary">{lang === 'vi' ? 'Chữ hiển thị trên trang chủ' : 'Homepage wording'}</h2>
               <p className="mt-1 text-[13px] text-meta">{lang === 'vi' ? 'Sửa xong nhấn Lưu — trang chủ cập nhật ngay. Để trống một ngôn ngữ sẽ dùng chữ mặc định.' : 'Edit then Save — the homepage updates instantly. Blank fields fall back to defaults.'}</p>
             </div>
-            <button onClick={() => { setSettings(settingsDraft); showToast(lang === 'vi' ? 'Đã lưu cài đặt trang chủ' : 'Homepage settings saved'); }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
+            <button onClick={() => {
+              const prevSettings = JSON.parse(JSON.stringify(store.settings));
+              setSettings(settingsDraft);
+              pushAdminUndo('lưu cài đặt trang chủ', () => { setSettings(prevSettings); setSettingsDraft(prevSettings); });
+              showToast(lang === 'vi' ? 'Đã lưu cài đặt trang chủ' : 'Homepage settings saved');
+            }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
           </div>
           <div className="mt-5 grid md:grid-cols-2 gap-4">
             {([
@@ -712,8 +779,10 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                                 aria-label={lang === 'vi' ? 'Đổi danh mục nhanh' : 'Quick change category'}
                                 value={a.category}
                                 onChange={(e) => {
+                                  const prevArt = JSON.parse(JSON.stringify(a));
                                   const nextCat = e.target.value as CategoryKey;
                                   updateContributionArticle(c.id, { ...a, category: nextCat });
+                                  pushAdminUndo(`đổi danh mục “${a.title.vi}”`, () => updateContributionArticle(c.id, prevArt));
                                   showToast(`${lang === 'vi' ? 'Đã đổi danh mục → ' : 'Changed category → '}${CATEGORY_LABELS[nextCat][lang]}`);
                                 }}
                                 className="rounded-full border border-line bg-beige px-2.5 py-1 text-[11.5px] font-semibold text-primaryDark outline-none focus:border-primary cursor-pointer"
@@ -742,21 +811,28 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                             <button onClick={async () => {
                               const slugTaken = store.articles.some((x) => x.slug === a.slug && x.id !== a.id);
                               const toPublish = slugTaken ? { ...a, slug: a.slug + '-' + a.id.slice(-4) } : a;
+                              const existed = store.articles.find((x) => x.id === toPublish.id);
                               upsertArticle({ ...toPublish, featured: false });
                               const ok = await setContributionStatus(c.id, 'approved');
+                              pushAdminUndo(`duyệt “${a.title.vi}”`, async () => {
+                                if (existed) upsertArticle(JSON.parse(JSON.stringify(existed)));
+                                else deleteArticle(toPublish.id);
+                                await setContributionStatus(c.id, 'pending');
+                              });
                               if (!ok && cloud) {
                                 showToast(lang === 'vi' ? 'Đã đăng bài, nhưng cập nhật trạng thái hàng chờ cloud thất bại — thử bấm Tải lại' : 'Published, but cloud queue status update failed');
                               } else {
-                                showToast(lang === 'vi' ? 'Đã duyệt và đăng bài lên trang' : 'Approved and published');
+                                showToast(lang === 'vi' ? 'Đã duyệt và đăng bài (Ctrl+Z để hoàn tác)' : 'Approved and published');
                               }
                             }} className="rounded-full bg-primary text-white px-4 py-2 text-[12.5px] font-semibold hover:bg-primaryDark">{lang === 'vi' ? 'Duyệt & đăng bài' : 'Approve & publish'}</button>
                             <button onClick={async () => {
                               if (!window.confirm(lang === 'vi' ? 'Từ chối bài đóng góp này?' : 'Reject this contribution?')) return;
                               const ok = await setContributionStatus(c.id, 'rejected');
+                              pushAdminUndo(`từ chối “${a.title.vi}”`, async () => { await setContributionStatus(c.id, 'pending'); });
                               if (!ok && cloud) {
                                 showToast(lang === 'vi' ? 'Không cập nhật được trạng thái trên cloud — thử bấm Tải lại' : 'Failed to update status on cloud');
                               } else {
-                                showToast(lang === 'vi' ? 'Đã từ chối bài' : 'Rejected');
+                                showToast(lang === 'vi' ? 'Đã từ chối bài (Ctrl+Z để hoàn tác)' : 'Rejected');
                               }
                             }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{lang === 'vi' ? 'Từ chối' : 'Reject'}</button>
                           </div>
@@ -821,7 +897,13 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                   <div className="min-w-0 flex-1">
                     <b>{rev.reviewerName}</b> <span className="text-amber-600 font-semibold">{rev.rating}/5 ★</span> <span className="text-meta">· {rev.placeName} · {rev.title}</span>
                   </div>
-                  <button type="button" onClick={() => { if (window.confirm(t(lang, 'confirmDel'))) { deleteCommunityReview(rev.id); showToast('Đã xoá đánh giá'); } }} className="shrink-0 text-[12px] font-semibold text-[#991B1B] hover:underline">
+                  <button type="button" onClick={() => {
+                    if (!window.confirm(t(lang, 'confirmDel'))) return;
+                    const backup = JSON.parse(JSON.stringify(rev));
+                    deleteCommunityReview(rev.id);
+                    pushAdminUndo('xoá đánh giá', () => upsertCommunityReview(backup));
+                    showToast('Đã xoá đánh giá (Ctrl+Z để hoàn tác)');
+                  }} className="shrink-0 text-[12px] font-semibold text-[#991B1B] hover:underline">
                     {t(lang, 'del')}
                   </button>
                 </div>
@@ -852,7 +934,12 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
           <label className="mt-5 block"><span className={lbl}>{lang === 'vi' ? 'Nội dung (VI)' : 'Message (VI)'}</span><textarea rows={3} className={inp} value={ann.textVi} onChange={(e) => setAnn({ ...ann, textVi: e.target.value })} /></label>
           <label className="mt-4 block"><span className={lbl}>{lang === 'vi' ? 'Nội dung (EN)' : 'Message (EN)'}</span><textarea rows={3} className={inp} value={ann.textEn} onChange={(e) => setAnn({ ...ann, textEn: e.target.value })} /></label>
           <label className="mt-4 block"><span className={lbl}>URL đích</span><input className={inp} value={ann.url} onChange={(e) => setAnn({ ...ann, url: e.target.value })} placeholder="#dia-diem hoặc https://…" /></label>
-          <button onClick={() => { setAnnouncement(ann); showToast(lang === 'vi' ? 'Đã cập nhật thanh thông báo' : 'Announcement updated'); }} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
+          <button onClick={() => {
+            const prevAnn = { ...store.announcement };
+            setAnnouncement(ann);
+            pushAdminUndo('lưu thanh thông báo', () => { setAnnouncement(prevAnn); setAnn(prevAnn); });
+            showToast(lang === 'vi' ? 'Đã cập nhật thanh thông báo' : 'Announcement updated');
+          }} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
           {ann.enabled && ann.textVi && (
             <div className="mt-5 rounded-xl bg-primary text-beige text-center text-[13px] px-4 py-2.5">{lang === 'vi' ? ann.textVi : ann.textEn}</div>
           )}

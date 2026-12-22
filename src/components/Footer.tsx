@@ -8,6 +8,7 @@ import { addSubmission, addContribution, fileToCompressedDataUrl } from '../serv
 import { CATEGORIES, COSTS, DISTRICTS, TIMES } from './FilterBar';
 import RichTextBlock from './RichTextBlock';
 import { textToSections } from '../services/richText';
+import { useUndoRedo } from '../utils/useUndoRedo';
 import type { Article, CategoryKey, CostTypeKey, TimeStatusKey } from '../types';
 import { Wordmark } from './Logo';
 import type { NavSignal } from './Header';
@@ -108,9 +109,42 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
     startDate: '', endDate: '', datesText: '', address: '', hours: '', price: '',
     cover: '', excerpt: '', content: '', source: '',
   });
-  const set = (patch: Partial<typeof f>) => setF((s) => ({ ...s, ...patch }));
+  const formHistory = useUndoRedo<typeof f>(60, 400);
+  const fRef = useRef(f);
+  fRef.current = f;
+  const set = (patch: Partial<typeof f>, immediate = false) => {
+    formHistory.push(fRef.current, { immediate });
+    setF((s) => ({ ...s, ...patch }));
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-ctd-wysiwyg="1"]')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) {
+        const prev = formHistory.undo(fRef.current);
+        if (prev) {
+          e.preventDefault();
+          setF(prev);
+          showToast(lang === 'vi' ? 'Đã hoàn tác' : 'Undone');
+        }
+      } else if (k === 'y' || (k === 'z' && e.shiftKey)) {
+        const next = formHistory.redo(fRef.current);
+        if (next) {
+          e.preventDefault();
+          setF(next);
+          showToast(lang === 'vi' ? 'Đã làm lại' : 'Redone');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [formHistory, lang, showToast]);
   const lblCls = "mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-primary";
-  const onCover = async (file: File | undefined) => { if (!file) return; set({ cover: await fileToCompressedDataUrl(file) }); };
+  const onCover = async (file: File | undefined) => { if (!file) return; set({ cover: await fileToCompressedDataUrl(file) }, true); };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -191,9 +225,9 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
         <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Tóm tắt ngắn *' : 'Short summary *'}</span>
           <textarea required rows={2} value={f.excerpt} onChange={(e) => set({ excerpt: e.target.value })} className={input} /></label>
         <div>
-          <span className={lblCls}>{lang === 'vi' ? 'Nội dung bài viết, viết liền một khối *' : 'Article content, one flowing block *'}</span>
+          <span className={lblCls}>{lang === 'vi' ? 'Nội dung bài viết *' : 'Article content *'}</span>
           <RichTextBlock value={f.content} onChange={(v) => set({ content: v })} rows={10} />
-          <p className="mt-1.5 text-[11.5px] text-meta italic">{lang === 'vi' ? 'Mẹo: dòng bắt đầu bằng “•” sẽ được admin đưa thành danh sách kinh nghiệm tham quan.' : 'Tip: lines starting with “•” become the visiting-tips list after approval.'}</p>
+          <p className="mt-1.5 text-[11.5px] text-meta italic">{lang === 'vi' ? 'Mẹo: tạo danh sách dấu chấm trong bài để tự động tách thành mục kinh nghiệm tham quan; nhấn Ctrl+Z để hoàn tác.' : 'Tip: create bulleted lists to populate visiting tips after approval; press Ctrl+Z to undo.'}</p>
         </div>
         <label className="block"><span className={lblCls}>{t(lang, 'sourceLink')}</span>
           <input type="url" value={f.source} onChange={(e) => set({ source: e.target.value })} className={input} placeholder="https://…" /></label>

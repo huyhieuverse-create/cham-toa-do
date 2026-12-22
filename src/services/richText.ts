@@ -136,3 +136,257 @@ export function parseBlocks(text: string): PreviewBlock[] {
   flush();
   return blocks;
 }
+
+/* ---------------- Google Docs-style WYSIWYG <-> Markdown-lite conversion ---------------- */
+
+export function escapeHtml(s: string): string {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function safeImgUrl(url: string): string {
+  const u = String(url || '').trim();
+  if (/^(https?:\/\/|\/|data:image\/)/i.test(u)) return u;
+  return '';
+}
+
+export function buildEditorFigureHtml(src: string, caption: string): string {
+  const safe = safeImgUrl(src);
+  if (!safe) return '';
+  const escSrc = escapeHtml(safe);
+  const escCap = escapeHtml(caption.trim());
+  return `<figure contenteditable="false" class="ctd-editor-fig" data-ctd-img="1" data-src="${escSrc}" data-caption="${escCap}"><img src="${escSrc}" alt="${escCap}" draggable="false" />${escCap ? `<figcaption>${escCap}</figcaption>` : ''}<button type="button" class="ctd-fig-del" data-ctd-remove-img="1" aria-label="Xoá ảnh" title="Xoá ảnh">×</button></figure>`;
+}
+
+export function inlineMarkdownToHtml(text: string): string {
+  const escaped = escapeHtml(text);
+  // Protect bold/underline/italic without exposing raw markdown markers inside the editor.
+  return escaped
+    .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_\n]+?)__/g, '<u>$1</u>')
+    .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/\n/g, '<br>');
+}
+
+export function markdownToEditorHtml(md: string): string {
+  const src = String(md || '').replace(/\r\n/g, '\n');
+  if (!src.trim()) return '<p><br></p>';
+
+  const lines = src.split('\n');
+  const out: string[] = [];
+  let paraBuf: string[] = [];
+  let ulBuf: string[] = [];
+  let olBuf: string[] = [];
+
+  const flushPara = () => {
+    if (!paraBuf.length) return;
+    out.push(`<p>${inlineMarkdownToHtml(paraBuf.join('\n'))}</p>`);
+    paraBuf = [];
+  };
+  const flushUl = () => {
+    if (!ulBuf.length) return;
+    out.push(`<ul>${ulBuf.map((item) => `<li>${inlineMarkdownToHtml(item)}</li>`).join('')}</ul>`);
+    ulBuf = [];
+  };
+  const flushOl = () => {
+    if (!olBuf.length) return;
+    out.push(`<ol>${olBuf.map((item) => `<li>${inlineMarkdownToHtml(item)}</li>`).join('')}</ol>`);
+    olBuf = [];
+  };
+  const flushAll = () => { flushPara(); flushUl(); flushOl(); };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushAll();
+      continue;
+    }
+    const h2 = line.match(/^##\s+(.+)$/);
+    if (h2) {
+      flushAll();
+      out.push(`<h2>${inlineMarkdownToHtml(h2[1].trim())}</h2>`);
+      continue;
+    }
+    const h3 = line.match(/^###\s+(.+)$/);
+    if (h3) {
+      flushAll();
+      out.push(`<h3>${inlineMarkdownToHtml(h3[1].trim())}</h3>`);
+      continue;
+    }
+    const img = line.match(IMAGE_RE);
+    if (img) {
+      flushAll();
+      const fig = buildEditorFigureHtml(img[2].trim(), img[1].trim());
+      if (fig) out.push(fig);
+      continue;
+    }
+    const ul = line.match(/^[•\-*]\s+(.+)$/);
+    if (ul) {
+      flushPara();
+      flushOl();
+      ulBuf.push(ul[1]);
+      continue;
+    }
+    const ol = line.match(/^\d+\.\s+(.+)$/);
+    if (ol) {
+      flushPara();
+      flushUl();
+      olBuf.push(ol[1]);
+      continue;
+    }
+    flushUl();
+    flushOl();
+    paraBuf.push(rawLine);
+  }
+  flushAll();
+  return out.length ? out.join('') : '<p><br></p>';
+}
+
+function serializeInlineNode(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return (node.nodeValue || '').replace(/\u00A0/g, ' ');
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return '';
+  const el = node as HTMLElement;
+  const tag = el.tagName.toUpperCase();
+  if (tag === 'BR') return '\n';
+  if (tag === 'BUTTON' || el.dataset?.ctdRemoveImg === '1') return '';
+  if (tag === 'IMG') {
+    const safe = safeImgUrl(el.getAttribute('src') || '');
+    if (!safe) return '';
+    return `![${(el.getAttribute('alt') || '').trim()}](${safe})`;
+  }
+
+  let inner = '';
+  el.childNodes.forEach((child) => {
+    inner += serializeInlineNode(child);
+  });
+  if (!inner) return '';
+
+  const style = el.getAttribute('style') || '';
+  const isBoldTag = tag === 'STRONG' || tag === 'B';
+  const isItalicTag = tag === 'EM' || tag === 'I';
+  const isUnderlineTag = tag === 'U';
+  const isBoldStyle = /font-weight\s*:\s*(bold|bolder|[6-9]\d\d)/i.test(style);
+  const isItalicStyle = /font-style\s*:\s*italic/i.test(style);
+  const isUnderlineStyle = /text-decoration[^;]*underline/i.test(style);
+
+  // Avoid wrapping pure whitespace with markers
+  if (!inner.trim()) return inner;
+
+  let res = inner;
+  if (isUnderlineTag || isUnderlineStyle) {
+    res = res.replace(/^(\s*)([\s\S]*?)(\s*)$/, '$1__$2__$3');
+  }
+  if (isItalicTag || isItalicStyle) {
+    res = res.replace(/^(\s*)([\s\S]*?)(\s*)$/, '$1*$2*$3');
+  }
+  if (isBoldTag || isBoldStyle) {
+    res = res.replace(/^(\s*)([\s\S]*?)(\s*)$/, '$1**$2**$3');
+  }
+  return res;
+}
+
+const BLOCK_TAGS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI', 'FIGURE', 'BLOCKQUOTE']);
+
+function hasBlockChild(el: HTMLElement): boolean {
+  for (const child of Array.from(el.children)) {
+    if (BLOCK_TAGS.has(child.tagName.toUpperCase())) return true;
+  }
+  return false;
+}
+
+function serializeBlockNodes(container: Node): string[] {
+  const blocks: string[] = [];
+  let inlineBuf = '';
+
+  const flushInline = () => {
+    const cleaned = inlineBuf.replace(/\n{3,}/g, '\n\n').trim();
+    inlineBuf = '';
+    if (cleaned) blocks.push(cleaned);
+  };
+
+  container.childNodes.forEach((node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      inlineBuf += (node.nodeValue || '').replace(/\u00A0/g, ' ');
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const el = node as HTMLElement;
+    const tag = el.tagName.toUpperCase();
+
+    if (tag === 'FIGURE' || el.dataset?.ctdImg === '1') {
+      flushInline();
+      const imgEl = el.querySelector('img');
+      const capEl = el.querySelector('figcaption');
+      const src = safeImgUrl(el.dataset?.src || imgEl?.getAttribute('src') || '');
+      const cap = (el.dataset?.caption ?? capEl?.textContent ?? imgEl?.getAttribute('alt') ?? '').trim();
+      if (src) blocks.push(`![${cap}](${src})`);
+      return;
+    }
+    if (tag === 'IMG') {
+      flushInline();
+      const src = safeImgUrl(el.getAttribute('src') || '');
+      const cap = (el.getAttribute('alt') || '').trim();
+      if (src) blocks.push(`![${cap}](${src})`);
+      return;
+    }
+    if (tag === 'H1' || tag === 'H2') {
+      flushInline();
+      const txt = Array.from(el.childNodes).map(serializeInlineNode).join('').replace(/\n+/g, ' ').trim();
+      // Strip accidental leading bold markers on headings
+      const clean = txt.replace(/^\*\*([\s\S]+)\*\*$/, '$1').trim();
+      if (clean) blocks.push(`## ${clean}`);
+      return;
+    }
+    if (tag === 'H3' || tag === 'H4') {
+      flushInline();
+      const txt = Array.from(el.childNodes).map(serializeInlineNode).join('').replace(/\n+/g, ' ').trim();
+      const clean = txt.replace(/^\*\*([\s\S]+)\*\*$/, '$1').trim();
+      if (clean) blocks.push(`### ${clean}`);
+      return;
+    }
+    if (tag === 'UL') {
+      flushInline();
+      const items = Array.from(el.children)
+        .filter((c) => c.tagName.toUpperCase() === 'LI')
+        .map((li) => Array.from(li.childNodes).map(serializeInlineNode).join('').replace(/\n+/g, ' ').trim())
+        .filter(Boolean)
+        .map((txt) => `• ${txt.replace(/^[•\-*]\s*/, '')}`);
+      if (items.length) blocks.push(items.join('\n'));
+      return;
+    }
+    if (tag === 'OL') {
+      flushInline();
+      const items = Array.from(el.children)
+        .filter((c) => c.tagName.toUpperCase() === 'LI')
+        .map((li) => Array.from(li.childNodes).map(serializeInlineNode).join('').replace(/\n+/g, ' ').trim())
+        .filter(Boolean)
+        .map((txt, idx) => `${idx + 1}. ${txt.replace(/^\d+\.\s*/, '')}`);
+      if (items.length) blocks.push(items.join('\n'));
+      return;
+    }
+    if (tag === 'P' || tag === 'DIV' || tag === 'BLOCKQUOTE') {
+      flushInline();
+      if (hasBlockChild(el)) {
+        blocks.push(...serializeBlockNodes(el));
+      } else {
+        const txt = Array.from(el.childNodes).map(serializeInlineNode).join('').replace(/\n+$/, '').trim();
+        if (txt) blocks.push(txt);
+      }
+      return;
+    }
+    inlineBuf += serializeInlineNode(el);
+  });
+
+  flushInline();
+  return blocks;
+}
+
+export function editorHtmlToMarkdown(root: HTMLElement): string {
+  return serializeBlockNodes(root).join('\n\n').trim();
+}

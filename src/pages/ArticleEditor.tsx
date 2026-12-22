@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  AlertCircle, ArrowLeft, ArrowLeftRight, Eye, Film, ImagePlus, Plus, Save, Trash2, Upload,
+  AlertCircle, ArrowLeft, ArrowLeftRight, Eye, Film, ImagePlus, Plus, Redo2, Save, Trash2, Undo2, Upload,
 } from 'lucide-react';
 import type { Article, CategoryKey, CostTypeKey, GalleryImage, TimeStatusKey } from '../types';
 import { useApp } from '../context/AppContext';
@@ -13,6 +13,7 @@ import { fileToCompressedDataUrl } from '../services/contentStore';
 import { ACCEPTED_MEDIA_ATTR, formatFileSize, isVideoMedia, uploadMediaFile, validateMediaFile } from '../services/mediaStorage';
 import RichTextBlock from '../components/RichTextBlock';
 import { sectionsToText, textToSections } from '../services/richText';
+import { useUndoRedo } from '../utils/useUndoRedo';
 
 const inp = "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] outline-none focus:border-accent focus:ring-2 focus:ring-accentLight/30 transition";
 const lbl = "mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-primary";
@@ -28,15 +29,58 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
   const { lang, showToast } = useApp();
   const coverFileRef = useRef<HTMLInputElement>(null);
   const galleryFileRef = useRef<HTMLInputElement>(null);
-  const set = (patch: Partial<Article>) => onChange({ ...draft, ...patch });
+  const history = useUndoRedo<Article>(80, 400);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
+  const updateDraft = useCallback((next: Article, immediate = false) => {
+    history.push(draftRef.current, { immediate });
+    onChange(next);
+  }, [history, onChange]);
+
+  const set = (patch: Partial<Article>, immediate = false) => updateDraft({ ...draft, ...patch }, immediate);
   const setText = (field: 'title' | 'excerpt' | 'openingHours' | 'priceNote' | 'schedule', l: LField, v: string) =>
-    onChange({ ...draft, [field]: { ...draft[field], [l]: v } });
+    updateDraft({ ...draft, [field]: { ...draft[field], [l]: v } });
+
+  const doUndo = useCallback(() => {
+    const prev = history.undo(draftRef.current);
+    if (!prev) return;
+    onChange(prev);
+    showToast(lang === 'vi' ? 'Đã hoàn tác' : 'Undone');
+  }, [history, lang, onChange, showToast]);
+
+  const doRedo = useCallback(() => {
+    const next = history.redo(draftRef.current);
+    if (!next) return;
+    onChange(next);
+    showToast(lang === 'vi' ? 'Đã làm lại' : 'Redone');
+  }, [history, lang, onChange, showToast]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-ctd-wysiwyg="1"]')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        doUndo();
+      } else if (k === 'y' || (k === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        doRedo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [doUndo, doRedo]);
 
   const [dragging, setDragging] = useState(false);
   const [uploadQueue, setUploadQueue] = useState<{ id: string; name: string; progress: number; kind: 'image' | 'video' }[]>([]);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
 
-  const onCover = async (f: File | undefined) => { if (!f) return; set({ heroImage: await fileToCompressedDataUrl(f) }); };
+  const onCover = async (f: File | undefined) => { if (!f) return; set({ heroImage: await fileToCompressedDataUrl(f) }, true); };
   const handleMediaFiles = async (files: FileList | File[] | null) => {
     if (!files) return;
     const list = Array.from(files).slice(0, 12);
@@ -66,7 +110,7 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
     }
 
     if (uploaded.length > 0) {
-      set({ gallery: [...draft.gallery, ...uploaded] });
+      set({ gallery: [...draft.gallery, ...uploaded] }, true);
       showToast(`Đã thêm ${uploaded.length} ảnh/video vào thư viện`);
     }
     if (errors.length > 0) setUploadErrors(errors);
@@ -74,7 +118,7 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
   const moveGallery = (i: number, dir: -1 | 1) => {
     const g = [...draft.gallery]; const j = i + dir;
     if (j < 0 || j >= g.length) return;
-    [g[i], g[j]] = [g[j], g[i]]; set({ gallery: g });
+    [g[i], g[j]] = [g[j], g[i]]; set({ gallery: g }, true);
   };
 
   const [contentLang, setContentLang] = useState<LField>('vi');
@@ -104,6 +148,20 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
           <p className="truncate font-serif text-[16px] font-bold text-ink">{draft.title.vi || (lang === 'vi' ? 'Bài viết mới — chưa có tiêu đề' : 'New article — untitled')}</p>
           <p className="truncate text-[11.5px] text-meta">/bai-viet/{draft.slug || '…'}</p>
         </div>
+        <div className="flex items-center gap-1.5">
+          <button type="button" onClick={doUndo} disabled={!history.canUndo}
+            title={lang === 'vi' ? 'Hoàn tác thay đổi gần nhất (Ctrl+Z)' : 'Undo (Ctrl+Z)'}
+            aria-label={lang === 'vi' ? 'Hoàn tác' : 'Undo'}
+            className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3 py-2 text-[12.5px] font-semibold text-primary hover:border-accent disabled:opacity-35 disabled:cursor-not-allowed">
+            <Undo2 size={14} /> <span className="hidden sm:inline">{lang === 'vi' ? 'Hoàn tác' : 'Undo'}</span>
+          </button>
+          <button type="button" onClick={doRedo} disabled={!history.canRedo}
+            title={lang === 'vi' ? 'Làm lại (Ctrl+Y)' : 'Redo (Ctrl+Y)'}
+            aria-label={lang === 'vi' ? 'Làm lại' : 'Redo'}
+            className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3 py-2 text-[12.5px] font-semibold text-primary hover:border-accent disabled:opacity-35 disabled:cursor-not-allowed">
+            <Redo2 size={14} />
+          </button>
+        </div>
         <a href={`/bai-viet/${draft.slug}`} target="_blank" rel="noreferrer"
           className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">
           <Eye size={14} /> {lang === 'vi' ? 'Xem trước' : 'Preview'}
@@ -123,7 +181,7 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
                   onChange={(e) => {
                     const v = e.target.value;
                     const slug = v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-                    onChange({ ...draft, title: { ...draft.title, vi: v }, slug: slug || draft.slug });
+                    updateDraft({ ...draft, title: { ...draft.title, vi: v }, slug: slug || draft.slug });
                   }} /></label>
               <label className="block"><span className={lbl}>{t(lang, 'titleEn')}</span>
                 <input className={inp} value={draft.title.en} placeholder="English title…" onChange={(e) => setText('title', 'en', e.target.value)} /></label>
@@ -154,7 +212,7 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
                 <SafeImage src={draft.heroImage} alt="" ratioClass="aspect-[16/9]" className="w-full h-full object-cover" />
                 <div className="absolute right-3 top-3 flex gap-2">
                   <button onClick={() => coverFileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full bg-white/95 border border-line px-3.5 py-2 text-[12px] font-semibold text-primary hover:border-accent"><Upload size={13} /> {lang === 'vi' ? 'Đổi ảnh' : 'Replace'}</button>
-                  <button onClick={() => set({ heroImage: '' })} className="inline-flex items-center gap-1.5 rounded-full bg-white/95 border border-line px-3.5 py-2 text-[12px] font-semibold text-primaryDark hover:border-primaryDark"><Trash2 size={13} /></button>
+                  <button onClick={() => set({ heroImage: '' }, true)} className="inline-flex items-center gap-1.5 rounded-full bg-white/95 border border-line px-3.5 py-2 text-[12px] font-semibold text-primaryDark hover:border-primaryDark"><Trash2 size={13} /></button>
                 </div>
               </div>
             ) : (
@@ -172,10 +230,10 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
           <section className="rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className={cardTitle}>{lang === 'vi' ? 'Nội dung bài viết — một khối duy nhất' : 'Article content — one single block'}</h3>
+                <h3 className={cardTitle}>{lang === 'vi' ? 'Nội dung bài viết' : 'Article content'}</h3>
                 <p className="mt-1 text-[12.5px] text-meta max-w-xl">{lang === 'vi'
-                  ? 'Viết liền mạch, không cần chia phần. Bôi chọn chữ để Đậm/Nghiêng; biến một dòng thành H2/H3 để thành tiêu đề mục khi đăng; chèn ảnh ngay giữa bài bằng nút “Chèn ảnh”.'
-                  : 'Write freely in one flow — no need to split into parts. Select text for Bold/Italic, turn a line into H2/H3 for published headings, insert photos inline.'}</p>
+                  ? 'Soạn thảo trực quan như Google Docs: bôi chọn chữ để Đậm, Nghiêng, Gạch chân, đổi Tiêu đề, tạo danh sách hoặc chèn ảnh trực tiếp. Nhấn Ctrl+Z để hoàn tác bất kỳ thao tác nào.'
+                  : 'Write visually like Google Docs: select text for Bold, Italic, Underline, Headings, lists or inline images. Press Ctrl+Z to undo any change.'}</p>
               </div>
               <div className="flex rounded-full border border-line bg-beige p-0.5 text-[12px] font-bold" role="tablist" aria-label="Ngôn ngữ nội dung">
                 {(['vi', 'en'] as LField[]).map((l) => (
@@ -204,7 +262,7 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => set({ gallery: [...draft.gallery, { src: '', caption: '', type: 'image' }] })} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2.5 text-[12.5px] font-semibold text-primary hover:border-accent"><Plus size={14} /> {lang === 'vi' ? 'Thêm URL' : 'Add URL'}</button>
+                <button type="button" onClick={() => set({ gallery: [...draft.gallery, { src: '', caption: '', type: 'image' }] }, true)} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2.5 text-[12.5px] font-semibold text-primary hover:border-accent"><Plus size={14} /> {lang === 'vi' ? 'Thêm URL' : 'Add URL'}</button>
                 <button type="button" onClick={() => galleryFileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full bg-primary text-white px-4 py-2.5 text-[12.5px] font-semibold hover:bg-accent"><Upload size={14} /> {lang === 'vi' ? 'Tải ảnh / video' : 'Upload media'}</button>
                 <input ref={galleryFileRef} type="file" accept={ACCEPTED_MEDIA_ATTR} multiple className="hidden" onChange={(e) => { handleMediaFiles(e.target.files); e.target.value = ''; }} />
               </div>
@@ -294,7 +352,7 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
                       <div className="mt-2 flex items-center gap-1.5">
                         <button type="button" title={lang === 'vi' ? 'Chuyển trái' : 'Move left'} onClick={() => moveGallery(gi, -1)} className="p-2 rounded-lg border border-line bg-white text-primary hover:border-accent disabled:opacity-40" disabled={gi === 0}><ArrowLeft size={13} /></button>
                         <button type="button" title={lang === 'vi' ? 'Chuyển phải' : 'Move right'} onClick={() => moveGallery(gi, 1)} className="p-2 rounded-lg border border-line bg-white text-primary hover:border-accent disabled:opacity-40" disabled={gi === draft.gallery.length - 1}><ArrowLeftRight size={13} /></button>
-                        <button type="button" onClick={() => set({ gallery: draft.gallery.filter((_, x) => x !== gi) })} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-2 text-[11.5px] font-semibold text-primaryDark hover:border-primaryDark"><Trash2 size={12} /> {t(lang, 'del')}</button>
+                        <button type="button" onClick={() => set({ gallery: draft.gallery.filter((_, x) => x !== gi) }, true)} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-2 text-[11.5px] font-semibold text-primaryDark hover:border-primaryDark"><Trash2 size={12} /> {t(lang, 'del')}</button>
                       </div>
                     </div>
                   );
@@ -311,14 +369,14 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
             <div className="mt-4"><Badges a={draft} /></div>
             <div className="mt-4 grid gap-3.5">
               <label className="block"><span className={lbl}>{t(lang, 'statusLbl')}</span>
-                <select className={inp} value={draft.timeStatus} onChange={(e) => set({ timeStatus: e.target.value as TimeStatusKey })}>{TIMES.map((c) => <option key={c} value={c}>{TIME_LABELS[c][lang]}</option>)}</select></label>
+                <select className={inp} value={draft.timeStatus} onChange={(e) => set({ timeStatus: e.target.value as TimeStatusKey }, true)}>{TIMES.map((c) => <option key={c} value={c}>{TIME_LABELS[c][lang]}</option>)}</select></label>
               <label className="block"><span className={lbl}>{t(lang, 'categoryLbl')}</span>
-                <select className={inp} value={draft.category} onChange={(e) => set({ category: e.target.value as CategoryKey })}>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c][lang]}</option>)}</select></label>
+                <select className={inp} value={draft.category} onChange={(e) => set({ category: e.target.value as CategoryKey }, true)}>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c][lang]}</option>)}</select></label>
               <label className="block"><span className={lbl}>{t(lang, 'costLbl')}</span>
-                <select className={inp} value={draft.costType} onChange={(e) => set({ costType: e.target.value as CostTypeKey })}>{COSTS.map((c) => <option key={c} value={c}>{COST_LABELS[c][lang]}</option>)}</select></label>
+                <select className={inp} value={draft.costType} onChange={(e) => set({ costType: e.target.value as CostTypeKey }, true)}>{COSTS.map((c) => <option key={c} value={c}>{COST_LABELS[c][lang]}</option>)}</select></label>
               <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-beige px-4 py-3">
                 <span className="text-[13px] font-semibold text-ink">{t(lang, 'featuredLbl')}</span>
-                <input type="checkbox" checked={!!draft.featured} onChange={(e) => set({ featured: e.target.checked })} className="h-5 w-5 accent-[#1F6B12]" />
+                <input type="checkbox" checked={!!draft.featured} onChange={(e) => set({ featured: e.target.checked }, true)} className="h-5 w-5 accent-[#1F6B12]" />
               </label>
               <p className="text-[11.5px] text-meta -mt-1">{lang === 'vi' ? 'Bài nổi bật sẽ hiện ở khối Hero lớn trang chủ (chỉ 1 bài).' : 'The featured article becomes the big homepage hero (only one).'}</p>
             </div>
@@ -328,7 +386,7 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
             <h3 className={cardTitle}>{t(lang, 'infoBox')}</h3>
             <div className="mt-4 grid gap-3.5">
               <label className="block"><span className={lbl}>{t(lang, 'districtLbl')}</span>
-                <select className={inp} value={draft.district} onChange={(e) => set({ district: e.target.value })}>{DISTRICTS.map((c) => <option key={c}>{c}</option>)}</select></label>
+                <select className={inp} value={draft.district} onChange={(e) => set({ district: e.target.value }, true)}>{DISTRICTS.map((c) => <option key={c}>{c}</option>)}</select></label>
               <label className="block"><span className={lbl}>{t(lang, 'address')}</span>
                 <input className={inp} value={draft.address} onChange={(e) => set({ address: e.target.value })} /></label>
               <label className="block"><span className={lbl}>{t(lang, 'datesLabel')}</span>
