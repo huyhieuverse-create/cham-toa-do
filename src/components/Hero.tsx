@@ -5,6 +5,7 @@ import type { Article } from '../types';
 import { useApp } from '../context/AppContext';
 import { loc, t, CATEGORY_LABELS, TIME_LABELS, COST_LABELS, stext, displayDates } from '../i18n';
 import { SafeImage } from './Logo';
+import PagesTracesBanner from './PagesTracesBanner';
 
 export function Badges({ a, small = false }: { a: Article; small?: boolean }) {
   const { lang } = useApp();
@@ -124,8 +125,9 @@ export function Hero({ showcase, highlights, onExplore }: { showcase: Article[];
   ];
 
   return (
-    <section className="pt-8 sm:pt-12 pb-10 border-b border-line overflow-x-clip">
+    <section className="pt-5 sm:pt-8 pb-10 border-b border-line overflow-x-clip">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <PagesTracesBanner className="mb-7 sm:mb-9" />
         <div className="max-w-4xl">
           <h1 className="font-brand uppercase text-[30px] leading-[1.16] sm:text-[44px] font-normal text-primaryDark">{stext(S, lang, 'heroHeadline', 'heroHeadline')}</h1>
           <p className="mt-3 text-[15px] sm:text-[17px] leading-relaxed text-meta max-w-2xl">{stext(S, lang, 'heroSubtitle', 'heroSubtitle')}</p>
