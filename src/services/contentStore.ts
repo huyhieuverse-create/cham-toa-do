@@ -377,7 +377,7 @@ export function upsertCommunityReview(review: CommunityReview) {
 }
 export async function fetchCloudReviewSubmissions(): Promise<{ id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; review: CommunityReview }[]> {
   if (!cloudEnabled()) return [];
-  const rows = await fetchSubmissions();
+  const rows = await fetchSubmissions({ kinds: ['review'], limit: 100 });
   return rows
     .filter((r) => r.kind === 'review' && r.payload && typeof r.payload === 'object')
     .map((r) => ({
@@ -416,10 +416,25 @@ export interface Contribution {
   article: Article;
 }
 const contribListeners = new Set<() => void>();
+let cloudContribsCache: Contribution[] = [];
+let cloudContribsLoaded = false;
+
 export function subscribeContribs(l: () => void) { contribListeners.add(l); return () => { contribListeners.delete(l); }; }
 function notifyContribs() { contribListeners.forEach((l) => l()); }
 export function getContributions(): Contribution[] {
   try { const v = JSON.parse(localStorage.getItem(CONTRIB_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function mergeContributions(localList: Contribution[], cloudList: Contribution[]): Contribution[] {
+  const byId = new Map<string, Contribution>();
+  localList.forEach((c) => { if (c?.id) byId.set(c.id, c); });
+  cloudList.forEach((c) => { if (c?.id) byId.set(c.id, c); });
+  return [...byId.values()].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+export function getMergedContributions(): Contribution[] {
+  return mergeContributions(getContributions(), cloudContribsCache);
+}
+export function hasLoadedCloudContributions(): boolean {
+  return cloudContribsLoaded;
 }
 function saveContribs(list: Contribution[]) {
   try { localStorage.setItem(CONTRIB_KEY, JSON.stringify(list)); } catch { /* quota */ }
@@ -429,22 +444,55 @@ export function addContribution(c: Contribution) {
   saveContribs([c, ...getContributions()]);
   if (cloudEnabled()) insertSubmission({ id: c.id, kind: 'article', status: c.status, payload: c }).catch(() => {});
 }
-export function setContributionStatus(id: string, status: Contribution['status']) {
+export async function setContributionStatus(id: string, status: Contribution['status']): Promise<boolean> {
+  cloudContribsCache = cloudContribsCache.map((c) => (c.id === id ? { ...c, status } : c));
   saveContribs(getContributions().map((c) => (c.id === id ? { ...c, status } : c)));
-  if (cloudEnabled()) updateSubmissionStatus(id, status).catch(() => {});
+  if (cloudEnabled()) {
+    try { return await updateSubmissionStatus(id, status); } catch { return false; }
+  }
+  return true;
+}
+export function updateContributionArticle(id: string, article: Article) {
+  cloudContribsCache = cloudContribsCache.map((c) => (c.id === id ? { ...c, article } : c));
+  saveContribs(getContributions().map((c) => (c.id === id ? { ...c, article } : c)));
 }
 /** contributions stored in the cloud (admin session required) */
 export async function fetchCloudContributions(): Promise<Contribution[]> {
-  if (!cloudEnabled()) return [];
-  const rows = await fetchSubmissions();
-  return rows
+  if (!cloudEnabled()) return getMergedContributions();
+  const rows = await fetchSubmissions({ kinds: ['article'], limit: 150 });
+  cloudContribsCache = rows
     .filter((r) => r.kind === 'article' && r.payload && typeof r.payload === 'object')
     .map((r) => ({ ...(r.payload as Contribution), status: (r.status as Contribution['status']) || 'pending' }));
+  cloudContribsLoaded = true;
+  notifyContribs();
+  return getMergedContributions();
+}
+/** Single combined request for Admin queue tab (articles + reviews) */
+export async function fetchAdminQueueData(): Promise<{
+  contribs: Contribution[];
+  reviews: { id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; review: CommunityReview }[];
+}> {
+  if (!cloudEnabled()) return { contribs: getMergedContributions(), reviews: [] };
+  const rows = await fetchSubmissions({ kinds: ['article', 'review'], limit: 150 });
+  cloudContribsCache = rows
+    .filter((r) => r.kind === 'article' && r.payload && typeof r.payload === 'object')
+    .map((r) => ({ ...(r.payload as Contribution), status: (r.status as Contribution['status']) || 'pending' }));
+  cloudContribsLoaded = true;
+  notifyContribs();
+  const reviews = rows
+    .filter((r) => r.kind === 'review' && r.payload && typeof r.payload === 'object')
+    .map((r) => ({
+      id: r.id,
+      status: (r.status as 'pending' | 'approved' | 'rejected') || 'pending',
+      createdAt: r.created_at,
+      review: r.payload as CommunityReview,
+    }));
+  return { contribs: getMergedContributions(), reviews };
 }
 /** Facebook post drafts synced into `submissions` (kind='fb_post') awaiting admin approval */
 export async function fetchCloudFbDrafts(): Promise<{ id: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; post: FanPost }[]> {
   if (!cloudEnabled()) return [];
-  const rows = await fetchSubmissions();
+  const rows = await fetchSubmissions({ kinds: ['fb_post'], limit: 100 });
   return rows
     .filter((r) => r.kind === 'fb_post' && r.payload && typeof r.payload === 'object')
     .map((r) => ({

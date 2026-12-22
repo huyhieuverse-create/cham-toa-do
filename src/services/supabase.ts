@@ -118,12 +118,24 @@ export async function insertSubmission(row: { id: string; kind: string; status: 
     return r.ok;
   } catch { return false; }
 }
-export async function fetchSubmissions(): Promise<CloudSubmissionRow[]> {
+export interface FetchSubmissionsOpts {
+  kinds?: string[];
+  status?: string;
+  limit?: number;
+}
+export async function fetchSubmissions(opts?: FetchSubmissionsOpts): Promise<CloudSubmissionRow[]> {
   const cfg = supaConfig(); if (!cfg) return [];
   const token = await getAccessToken();
   if (!token) return [];
   try {
-    const r = await fetch(`${cfg.url}/rest/v1/submissions?select=*&order=created_at.desc&limit=200`, { headers: restHeaders(cfg, token) });
+    const params = new URLSearchParams();
+    params.set('select', 'id,kind,status,payload,created_at');
+    params.set('order', 'created_at.desc');
+    params.set('limit', String(opts?.limit ?? 150));
+    if (opts?.kinds?.length === 1) params.set('kind', `eq.${opts.kinds[0]}`);
+    else if (opts?.kinds && opts.kinds.length > 1) params.set('kind', `in.(${opts.kinds.join(',')})`);
+    if (opts?.status) params.set('status', `eq.${opts.status}`);
+    const r = await fetch(`${cfg.url}/rest/v1/submissions?${params.toString()}`, { headers: restHeaders(cfg, token) });
     if (!r.ok) return [];
     const j = await r.json();
     return Array.isArray(j) ? j : [];
