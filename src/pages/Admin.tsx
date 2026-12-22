@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import { t, loc, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
 import type { Article, CategoryKey, CommunityReview, PhotoEssay, FanPost } from '../types';
 import { CATEGORIES, DISTRICTS, COSTS, TIMES } from '../components/FilterBar';
-import { deleteArticle, deleteCommunityReview, deleteEssay, deleteFanPost, exportJSON, fetchAdminQueueData, fetchCloudFbDrafts, fileToCompressedDataUrl, flushCloudPush, getMergedContributions, getSubmissions, getSyncState, hasLoadedCloudContributions, importJSON, replaceStore, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFbSyncSettings, setFeatured, setSettings, subscribeContribs, subscribeSync, updateContributionArticle, upsertArticle, upsertCommunityReview, upsertEssay, upsertFanPost, type CloudSyncState } from '../services/contentStore';
+import { deleteArticle, deleteCommunityReview, deleteEssay, deleteFanPost, exportJSON, fetchAdminQueueData, fetchCloudFbDrafts, fileToCompressedDataUrl, flushCloudPush, getArticleViews, getMergedContributions, getSubmissions, getSyncState, hasCheckedCloudViewCounter, hasCloudViewCounter, hasLoadedCloudContributions, importJSON, replaceStore, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFbSyncSettings, setFeatured, setSettings, subscribeContribs, subscribeSync, subscribeViews, updateContributionArticle, upsertArticle, upsertCommunityReview, upsertEssay, upsertFanPost, type CloudSyncState } from '../services/contentStore';
 import type { Contribution } from '../services/contentStore';
 import { FB_PAGE_ID, FB_PAGE_URL, getWebhookEndpointUrl, triggerFacebookSync, type FbDraftRow } from '../services/fbSync';
 import { updateSubmissionStatus } from '../services/supabase';
@@ -58,7 +58,9 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
   const [queueLoading, setQueueLoading] = useState(false);
   const [savingArticle, setSavingArticle] = useState(false);
   const [syncState, setSyncState] = useState<CloudSyncState>(() => getSyncState());
+  const [, setViewsTick] = useState(0);
   useEffect(() => subscribeSync(() => setSyncState(getSyncState())), []);
+  useEffect(() => subscribeViews(() => setViewsTick((n) => n + 1)), []);
   const syncOrWarn = async (okMsg: string) => {
     const ok = await flushCloudPush();
     if (!ok && cloud) {
@@ -398,6 +400,13 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
               </span>
             ))}
           </div>
+          {cloud && hasCheckedCloudViewCounter() && !hasCloudViewCounter() && (
+            <p className="mt-3 rounded-xl border border-line bg-beige px-4 py-2.5 text-[12px] text-meta">
+              {lang === 'vi'
+                ? 'Đã bỏ toàn bộ lượt xem ảo. Hiện lượt xem đang đếm theo từng thiết bị (bắt đầu từ 0). Để đếm lượt xem thật dùng chung mọi thiết bị, chạy file supabase/article_views.sql trong Supabase SQL Editor 1 lần là xong.'
+                : 'Seeded fake views removed. Run supabase/article_views.sql once in Supabase SQL Editor to enable shared cross-device real view counting.'}
+            </p>
+          )}
           <div className="mt-5 space-y-3">
             {filteredArticles.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-line bg-white py-10 text-center text-[13.5px] text-meta">
@@ -411,7 +420,7 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                 <div className="w-full sm:w-[110px] h-[70px] shrink-0 rounded-xl overflow-hidden border border-line"><SafeImage src={a.heroImage} alt="" className="w-full h-full object-cover" ratioClass="aspect-[4/3]" /></div>
                 <div className="flex-1 min-w-0">
                   <p className="font-serif text-[16.5px] font-bold truncate">{loc(lang, a.title)}</p>
-                  <p className="text-[12px] text-meta">{CATEGORY_LABELS[a.category]?.[lang]} · {a.district} · {TIME_LABELS[a.timeStatus]?.[lang]} · /{a.slug} · {a.views.toLocaleString()} views</p>
+                  <p className="text-[12px] text-meta">{CATEGORY_LABELS[a.category]?.[lang]} · {a.district} · {TIME_LABELS[a.timeStatus]?.[lang]} · /{a.slug} · {getArticleViews(a.slug).toLocaleString('vi-VN')} views</p>
                 </div>
                 <div className="flex gap-2 shrink-0">
                   <button onClick={() => { setEditingContribId(null); setDraft(JSON.parse(JSON.stringify(a))); }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">{t(lang, 'edit')}</button>

@@ -102,7 +102,7 @@ function art(p: SeedInput): Article {
     ],
     visitorTips: splitParas(tips),
     tags: [], author: 'Chấm Toạ Độ', updatedAt: '10/12/2026', createdAt: Date.now() - _n * 86400000 * 3,
-    views: 1200 + _n * 733, mapsUrl: maps(rest.title.vi + ' ' + (rest.address || 'Hà Nội')),
+    views: 0, mapsUrl: maps(rest.title.vi + ' ' + (rest.address || 'Hà Nội')),
   };
   return { ...base, ...rest, heroImage: cover, gallery: rest.gallery || gal } as Article;
 }
@@ -124,7 +124,7 @@ export function seedArticles(): Article[] {
       highlights: L('Phần trưng bày thường trực kể 1.000 năm Thăng Long theo 6 chủ đề: từ thời tiền Thăng Long, các triều đại phong kiến, bảo vật quốc gia đến Hà Nội kháng chiến, đổi mới và hội nhập. Điểm nhấn là bản đồ Hà Nội qua các thời kỳ, bộ sưu tập gốm – tiền cổ, hiện vật Hoàng thành và không gian “Hà Nội xưa” tái hiện phố nghề, kèm tư liệu ảnh tư liệu quý. Tầng 4 thường xuyên đổi triển lãm chuyên đề về di sản, nghệ thuật đương đại.', 'The permanent display narrates 1,000 years of Thang Long in six chapters — from pre-Thang Long eras and feudal dynasties to national treasures, wartime Hanoi, renewal and integration. Highlights include time-layered city maps, ceramics and ancient coin collections, citadel artefacts and a lovingly recreated “old Hanoi” streetscape. Floor 4 hosts rotating heritage and contemporary exhibitions.'),
       experience: L('Đi sáng sớm hoặcbool cuối chiều để chụp mặt kính phản chiếu bầu trời — khung giờ vàng của bảo tàng. Bên trong, hãy men theo cầu thang xoắn ở giếng trời, dừng ở các ô cửa sổ lớn nhìn ra trục Phạm Hùng. Cuối tuần, sân quảng trường và sảnh tầng 1 tổ chức nhiều hoạt động trải nghiệm cho gia đình, nhiếp ảnh gia và sinh viên kiến trúc.', 'Come early or in late afternoon — the golden hour when the glass facade mirrors the sky. Inside, follow the spiral stair around the atrium and pause at the great windows over Pham Hung boulevard. On weekends the plaza and ground-floor hall host family activities popular with photographers and architecture students.'),
       tips: L('Thuê xe máy gửi ở bãi phía Nam bảo tàng (có phí trông xe). Mặc trang phục lịch sự, không mang đồ ăn uống vào phòng trưng bày. Giờ chụp đẹp nhất: 15:00–17:00 mùa thu. Kết hợp ghé Cung Trí thức, khách sạn Marriott gần đó hoặc dạo công viên Mễ Trì buổi tối.', 'Park motorbikes in the south lot (small fee). Dress neatly; food and drinks are not allowed in galleries. Best light: 3–5 PM in autumn. Pair your visit with nearby Me Tri park on a cool evening.'),
-      views: 98500,
+      views: 0,
     }),
     art({
       slug: 'bao-tang-ho-chi-minh', category: 'bao-tang', district: 'Ba Đình', timeStatus: 'mo-quanh-nam', costType: 'co-ban-ve',
@@ -140,7 +140,7 @@ export function seedArticles(): Article[] {
       highlights: L('Hơn 2.000 hiện vật, phim, ảnh và tài liệu gốc theo dòng thời gian: từ tuổi thơ ở Hoàng Trù, hành trình cứu nước 1911–1945, đến những năm tháng lãnh đạo đất nước. Điểm nhấn nghệ thuật là các tác phẩm điêu khắc, tranh sơn mài và không gian mô phỏng nhà sàn, ao cá, vườn cây Phủ Chủ tịch — nơi Bác sống và làm việc 1958–1969.', 'Over 2,000 artefacts, films and original documents trace the journey from a childhood in Hoang Tru, the 1911–1945 search for national salvation, to years leading the country. Sculptures, lacquer paintings and a recreated stilt house with fish pond evoke where he lived and worked from 1958–1969.'),
       experience: L('Đi theo thứ tự tầng 1 lên 3, dành ít nhất 90 phút. Góc chụp đẹp: toàn cảnh từ quảng trường, sảnh giếng trời với ánh sáng hắt lên tường trắng. Kết hợp viếng Lăng (sáng sớm), chùa Một Cột và dạo đường Ngọc Hà — Hoàng Hoa Thám rợp bóng cây.', 'Follow floors 1 to 3 and allow at least 90 minutes. Best photos: the full facade from the square and the atrium light on white walls. Pair with an early Mausoleum visit, One Pillar Pagoda and a shaded stroll along Ngoc Ha – Hoang Hoa Tham.'),
       tips: L('Vé: người Việt được miễn — nhớ mang CCCD/hộ chiếu. Lăng Bác không nhận khách thứ Hai & Thứ Sáu, bảo tàng cũng đóng cửa Thứ Hai nên hãy tránh ngày đầu tuần. Gửi xe ở bãi Ngọc Hà / Lê Hồng Phong. Không chụp ảnh tại khu vực Lăng.', 'Vietnamese citizens enter free — bring ID. Both the Mausoleum and museum close on Mondays (and the Mausoleum on Fridays), so avoid early-week visits. Park on Ngoc Ha / Le Hong Phong. No photography inside the Mausoleum.'),
-      views: 76400,
+      views: 0,
     }),
     art({
       slug: 'bao-tang-my-thuat-viet-nam', category: 'bao-tang', district: 'Ba Đình', timeStatus: 'mo-quanh-nam', costType: 'co-ban-ve',
@@ -156,7 +156,7 @@ export function seedArticles(): Article[] {
       highlights: L('Hơn 20.000 tác phẩm: tranh dân gian Đông Hồ, Hàng Trống; sơn mài kinh điển của Nguyễn Gia Trí, Trần Văn Cẩn; tranh lụa, tượng gỗ dân gian và nghệ thuật đương đại. “Bảo vật quốc gia” gồm tranh sơn mài “Vườn xuân Trung Nam Bắc” và nhiều tác phẩm được UNESCO ghi nhận. Các phòng triển lãm chuyên đề đổi mới liên tục với nghệ sĩ trẻ.', 'More than 20,000 works span Dong Ho and Hang Trong folk woodcuts, classic lacquers by Nguyen Gia Tri and Tran Van Can, silk painting, folk wood sculpture and contemporary art. National treasures include celebrated lacquer panels recognised by UNESCO, while rotating shows spotlight younger artists.'),
       experience: L('Dành nửa ngày: bắt đầu từ tranh dân gian ở tầng trệt, lên sơn mài – hội hoạ hiện đại, rồi ngồi cà phê sân trong nghe tiếng chim. Đừng bỏ lỡ cầu thang gỗ cong và cửa sổ vòm — hai góc chụp “ăn ảnh” nhất trong bảo tàng.', 'Give it half a day: folk painting downstairs, lacquer and modern painting above, then coffee in the courtyard. The curved wooden staircase and arched windows are the museum’s most photogenic corners.'),
       tips: L('Đi ngày thường vắng hơn cuối tuần. Gửi xe máy ở cổng Nguyễn Thái Học. Kết hợp dạo Văn Miếu – Quốc Tử Giám cách đó 10 phút đi bộ, hoặc ghé phố cà phê Nguyễn Thái Học buổi chiều.', 'Weekdays are calmer than weekends. Park at the Nguyen Thai Hoc gate. Pair with the Temple of Literature, a 10-minute walk away, or afternoon coffee on Nguyen Thai Hoc.'),
-      views: 71200,
+      views: 0,
     }),
     art({
       slug: 'vcca-tri-en-lam-nghe-thuat', category: 'trien-lam-workshop', district: 'Thanh Xuân', timeStatus: 'dang-dien-ra', costType: 'mien-phi',
@@ -172,7 +172,7 @@ export function seedArticles(): Article[] {
       highlights: L('Các mùa triển lãm luân phiên giới thiệu nghệ sĩ Việt Nam và quốc tế: sắp đặt tương tác phản ứng theo chuyển động, tranh in khổ lớn, điêu khắc ánh sáng và khu vực “art playground” cho trẻ em vẽ tranh trực tiếp. Tour cuối tuần do curator dẫn chuyện khiến tác phẩm trở nên gần gũi với người xem đại chúng.', 'Rotating seasons present Vietnamese and international artists: motion-responsive installations, large-scale prints, light sculpture and an “art playground” where children paint live. Curator-led weekend tours make demanding work feel accessible.'),
       experience: L('Đi buổi tối kết hợp ăn uống, xem phim trong Royal City. Chụp ảnh nghệ thuật tại các phòng sắp đặt ánh sáng — nhớ tắt flash để giữ màu. Cuối tuần có lớp vẽ cho bé và tour tiếng Anh cho khách quốc tế.', 'Go in the evening and combine dinner and a film at Royal City. Photograph the light installations flash-off to keep their colours true. Weekend kids’ painting classes and English tours run regularly.'),
       tips: L('Vé vào cửa miễn phí nhưng workshop giới hạn chỗ — đặt trước qua fanpage VCCA. Gửi xe hầm Royal City. Kết hợp mua sắm, ăn uống và khu vui chơi dưới lòng đất lớn nhất Hà Nội ngay trong cùng toà nhà.', 'Entry is free but workshops have limited seats — book via the VCCA fanpage. Park in the Royal City basement and round out the day with dining and the city’s largest underground entertainment complex.'),
-      views: 59800,
+      views: 0,
     }),
     art({
       slug: 'tour-dem-van-mieu', category: 'su-kien-van-hoa', district: 'Đống Đa', timeStatus: 'dang-dien-ra', costType: 'co-ban-ve',
@@ -188,7 +188,7 @@ export function seedArticles(): Article[] {
       highlights: L('Điểm nhấn là show 3D Mapping kể lịch sử khoa cử trên mặt tiền Đại Thành Môn, khu trải nghiệm VR hoá thân sĩ tử đi thi, và màn trình diễn ánh sáng – nhạc cụ dân tộc tại Giàn Thiên Quang. Du khách được viết thư pháp, in tranh dân gian và nghe kể chuyện bia tiến sĩ trong ánh đèn lồng.', 'Highlights include a 3D-mapping history of the examinations on the gate facade, a VR “scholar for a day” experience and light-and-music performance at the courtyard. Guests try calligraphy, woodblock printing and hear the doctors’ stele stories by lantern light.'),
       experience: L('Đến trước 20 phút để nhận tai nghe thuyết minh. Chụp ảnh đẹp nhất ở Khuê Văn Các phản chiếu hồ. Tour kéo dài ~90 phút, đi bộ nhẹ nhàng, có điểm dừng nghỉ và nước uống.', 'Arrive 20 minutes early for audio guides. The finest photos are Khue Van Cac reflected in its pond. The gentle ~90-minute walk includes rest stops and water.'),
       tips: L('Đặt vé online trước cuối tuần (thường hết chỗ sớm). Mặc đồ lịch sự, đi giày thoải mái. Kinh nghiệm: tour 20:30 vắng hơn, ánh sáng lên màu đẹp hơn. Gửi xe ở bãi Quốc Tử Giám.', 'Book online ahead — weekend slots sell out. Dress neatly and wear comfortable shoes. The 8:30 PM tour is quieter with richer light. Park at the Quoc Tu Giam lot.'),
-      views: 84100,
+      views: 0,
     }),
     art({
       slug: 'bao-tang-lich-su-quoc-gia', category: 'bao-tang', district: 'Hoàn Kiếm', timeStatus: 'mo-quanh-nam', costType: 'co-ban-ve',
@@ -204,7 +204,7 @@ export function seedArticles(): Article[] {
       highlights: L('Hàng chục nghìn hiện vật từ thời tiền sử đến thế kỷ XX: trống đồng Ngọc Lũ, tượng Phật thời Lý – Trần, bia đá, tiền cổ và bộ sưu tập gốm men rạn. Nhiều hiện vật được công nhận bảo vật quốc gia, trưng bày theo dòng thời gian dễ theo dõi cho học sinh, sinh viên.', 'Tens of thousands of objects from prehistory to the 20th century: the Ngoc Lu bronze drum, Ly–Tran Buddhist sculpture, stone steles, ancient coins and crackle-glaze ceramics — many designated national treasures, arranged chronologically for students.'),
       experience: L('Đi theo timeline từ tầng 1 lên 2. Góc chụp: cầu thang chính, hành lang kính màu và sân trong. Kết hợp dạo Hồ Gươm buổi sáng, ghé Nhà hát Lớn và phố Tràng Tiền mua sắm sau khi tham quan.', 'Walk the timeline from floor 1 to 2. Photogenic spots: the main stair, stained-glass corridor and inner court. Pair with a morning lake stroll, the Opera House and Trang Tien shopping.'),
       tips: L('Nghỉ trưa 12:00–13:30 — tránh đến giờ này. Gửi xe ở phố Tràng Tiền hoặc Lý Thái Tổ. Vé đoàn học sinh cần liên hệ trước để được hướng dẫn viên.', 'Closed midday 12:00–1:30 PM — avoid those hours. Park on Trang Tien or Ly Thai To. School groups should pre-book guides.'),
-      views: 67300,
+      views: 0,
     }),
     art({
       slug: 'bao-tang-dan-toc-hoc', category: 'bao-tang', district: 'Cầu Giấy', timeStatus: 'mo-quanh-nam', costType: 'co-ban-ve',
@@ -220,7 +220,7 @@ export function seedArticles(): Article[] {
       highlights: L('Hơn 27.000 hiện vật: trang phục, nhạc cụ, đồ dùng sinh hoạt của 54 dân tộc. Điểm nhấn là các công trình kiến trúc nguyên bản và hoạt động trải nghiệm — quay tơ, dệt vải, múa sạp, làm gốm — đặc biệt hấp dẫn trẻ em và du khách quốc tế.', 'Over 27,000 objects — costume, instruments and daily life of all 54 groups — plus full-scale original architecture and hands-on activities: silk reeling, weaving, bamboo dancing and pottery, beloved by children and international visitors.'),
       experience: L('Đi cả ngày cuối tuần: buổi sáng trong nhà, chiều dạo vườn nhà sàn, xem biểu diễn 15:00. Đứa trẻ sẽ mê khu trò chơi dân gian và hồ cá. Chụp ảnh đẹp ở nhà dài Ê Đê và cầu qua hồ.', 'Spend a full weekend day: indoors in the morning, outdoor houses and the 3 PM performance after. Children love the folk games and koi pond; the Ede longhouse and lake bridge are the photographic stars.'),
       tips: L('Mang mũ, nước uống, giày đi bộ — vườn rất rộng. Vé 50.000đ (sinh viên giảm). Gửi xe ô tô trong khuôn viên. Kết hợp chợ Nghĩa Tân buổi sáng hoặc cà phê Nguyễn Văn Huyên.', 'Bring a hat, water and walking shoes — the grounds are vast. Parking on site; pair with a morning at Nghia Tan market or coffee on Nguyen Van Huyen.'),
-      views: 72600,
+      views: 0,
     }),
     art({
       slug: 'nha-tu-hoa-lo', category: 'bao-tang', district: 'Hoàn Kiếm', timeStatus: 'mo-quanh-nam', costType: 'co-ban-ve',
@@ -236,7 +236,7 @@ export function seedArticles(): Article[] {
       highlights: L('Hiện vật gây xúc động mạnh: máy chém, xà lim tập thể, hầm ngầm, tranh và thư của các chiến sĩ, cùng chuyên đề “tinh thần Việt” kể về tù binh phi công Mỹ giai đoạn kháng chiến chống Mỹ. Không gian tối, hẹp tạo trải nghiệm lắng đọng hiếm có.', 'Deeply affecting exhibits: the guillotine, communal cells, underground tunnels, prisoners’ letters and paintings, plus a section on American POW pilots. Dark, narrow spaces create a rare, sobering atmosphere.'),
       experience: L('Đi chậm, đọc kỹ từng bảng chú thích. Audio guide giúp hiểu bối cảnh. Sau tham quan, dạo phố Hoả Lò – Phan Bội Châu, ghé quán cà phê có từ thời bao cấp hoặc chợ Hàng Bè gần đó.', 'Walk slowly and read every panel; the audio guide adds context. Afterwards, explore nearby Hoa Lo – Phan Boi Chau streets, a subsidy-era café or Hang Be market.'),
       tips: L('Không phù hợp trẻ quá nhỏ vì không khí nặng nề. Giữ trật tự, không ồn ào. Mở cửa cả ngày lễ — lựa chọn tốt cho dịp Tết khi nhiều điểm đóng cửa. Gửi xe cổng sau phố Hoả Lò.', 'Not ideal for very young children given the sombre tone. Keep voices low. Open on holidays when many sites close — a good Tet option. Park via the rear Hoa Lo gate.'),
-      views: 68900,
+      views: 0,
     }),
     art({
       slug: 'trung-tam-22-hang-buom', category: 'khac', district: 'Hoàn Kiếm', timeStatus: 'dang-dien-ra', costType: 'mien-phi',
@@ -252,7 +252,7 @@ export function seedArticles(): Article[] {
       highlights: L('Triển lãm luân phiên của nghệ sĩ trẻ, bộ sưu tập ảnh phố cổ, khu trưng bày nghề truyền thống: sơn mài, tranh dân gian, lụa… Cuối tuần có workshop làm đèn lồng, in tranh Hàng Trống và trình diễn nhạc cụ dân tộc trong sân nhà cổ.', 'Rotating exhibitions by young artists, Old Quarter photography and displays of traditional crafts — lacquer, folk painting, silk — with weekend lantern-making, Hang Trong print workshops and traditional music in the courtyard.'),
       experience: L('Ghé vào sáng sớm để dạo Hàng Buồm khi phố còn yên tĩnh, xem triển lãm, rồi đi bộ sang Hàng Mã, Hàng Lược mua đồ thủ công. Góc chụp: mặt tiền nhà số 22 và sân trong rợp bóng.', 'Come early when Hang Buom is quiet, see the exhibition, then walk to Hang Ma and Hang Luoc for crafts. Best photos: the No. 22 facade and its shaded courtyard.'),
       tips: L('Miễn phí vé nhưng workshop cần đăng ký và giới hạn người. Phố cổ đông cuối tuần — đi bộ là lựa chọn tối ưu. Kết hợp tour “phố nghề” Hàng Đào – Hàng Ngang – Hàng Buồm.', 'Entry free; workshops need registration. The Old Quarter is busy at weekends — walk. Combine the craft-street loop Hang Dao – Hang Ngang – Hang Buom.'),
-      views: 41200,
+      views: 0,
     }),
     art({
       slug: 'manzi-art-space', category: 'khac', district: 'Ba Đình', timeStatus: 'dang-dien-ra', costType: 'mien-phi',
@@ -268,7 +268,7 @@ export function seedArticles(): Article[] {
       highlights: L('Chương trình triển lãm chất lượng cao hướng đến nghệ sĩ Việt Nam và khu vực: hội hoạ, sắp đặt, trình diễn và dự án nghiên cứu dài hạn. Thư viện nghệ thuật nhỏ với sách ngoại văn là điểm cộng lớn cho người yêu lý thuyết mỹ thuật.', 'A high-quality programme championing Vietnamese and regional artists: painting, installation, performance and long-term research projects. The small art library of foreign titles is a treasure for theory lovers.'),
       experience: L('Đi chiều muộn: xem triển lãm, cà phê sân vườn khi nắng xiên, đọc sách nghệ thuật. Cuối tuần thường có screening phim độc lập và talk với nghệ sĩ — theo dõi fanpage Manzi để cập nhật.', 'Go late afternoon: exhibition, garden coffee in slanted sun, art books. Weekends often bring indie screenings and artist talks — follow Manzi’s fanpage.'),
       tips: L('Ngõ nhỏ — đi bộ/xe máy vào trong, gửi xe đầu ngõ. Không gian yên tĩnh, phù hợp làm việc nhẹ nhàng. Kết hợp đi dạo phố Phan Huy Ích – Nguyễn Trường Tộ, khu cafe Hà Nội rất “vibe”.', 'A small alley — walk or ride in and park at its head. Calm and work-friendly. Pair with the café-lined Phan Huy Ich – Nguyen Truong To neighbourhood.'),
-      views: 44800,
+      views: 0,
     }),
     art({
       slug: 'complex-01', category: 'khac', district: 'Đống Đa', timeStatus: 'dang-dien-ra', costType: 'co-ban-ve',
@@ -284,7 +284,7 @@ export function seedArticles(): Article[] {
       highlights: L('Điểm nhấn là các triển lãm ảnh/đồ hoạ của giới trẻ, pop-up store của local brand, và chuỗi workshop “handmade weekend”: làm nến, in lụa, vẽ tote… Buổi tối cuối tuần thường có DJ set / acoustic trong sân xưởng.', 'Youth photography and illustration shows, local-brand pop-ups and “handmade weekend” workshops — candle-making, screen printing, tote painting — plus weekend acoustic and DJ nights in the factory yard.'),
       experience: L('Đi chiều đến tối để chụp ảnh “industrial chic” và tham gia sự kiện. Quán cà phê trong sân rất được lòng giới sáng tạo — laptop-friendly ban ngày, sôi động buổi tối.', 'Come afternoon into evening for industrial-chic photos and events. The courtyard café is a creative hub — laptop-friendly by day, buzzing by night.'),
       tips: L('Gửi xe máy ngay trong cổng (có phí). Sự kiện cuối tuần đông — đặt vé workshop trước. Kết hợp dạo chùa Láng, phố Tây Sơn ẩm thực và ga Cát Linh xem tàu trên cao.', 'Park inside the gate (fee). Weekend events draw crowds — pre-book workshops. Pair with Chua Lang pagoda, Tay Son food street and a ride on the elevated metro at Cat Linh.'),
-      views: 52300,
+      views: 0,
     }),
     art({
       slug: 'workshop-gom-tay-ho', category: 'trien-lam-workshop', district: 'Tây Hồ', timeStatus: 'sap-dien-ra', costType: 'co-ban-ve',
@@ -300,7 +300,7 @@ export function seedArticles(): Article[] {
       highlights: L('Trải nghiệm gồm chuốt 2 tác phẩm (bình/chén), học pha men rạn, men lam truyền thống và ký tên dưới đáy. Sản phẩm được nung lò địa phương, men chảy tự nhiên tạo hoa văn không trùng lặp — món quà thủ công duy nhất mang về nhà.', 'Make two pieces (vase/bowls), learn crackle and traditional blue glazes, and sign the bases. Fired locally, the glaze flows into unrepeatable patterns — a truly one-of-a-kind handmade souvenir.'),
       experience: L('Đến sớm uống trà, chụp ảnh tay dính đất bên cửa sổ. Hồ Tây buổi sáng mát lành. Sau workshop, đạp xe quanh hồ, ăn bánh tôm Hồ Tây hoặc cafe ven đường Thanh Niên.', 'Arrive early for tea and clay-covered-hands photos by the window. Mornings by the lake are cool. Afterwards cycle the lake, eat Ho Tay shrimp cakes or coffee along Thanh Nien street.'),
       tips: L('Mặc đồ dễ dính đất, cột tóc, tháo nhẫn. Đặt chỗ trước cuối tuần. Sản phẩm gửi lại studio nung — nhớ lưu biên nhận. Kết hợp làng hoa Quảng Bá mùa thu hoặc phủ Tây Hồ tâm linh.', 'Wear clothes that can take clay; tie hair back, remove rings. Book ahead for weekends and keep your collection receipt. Pair with Quang Ba flower village in autumn.'),
-      views: 38700,
+      views: 0,
     }),
     art({
       slug: 'bao-tang-phu-nu', category: 'bao-tang', district: 'Hai Bà Trưng', timeStatus: 'mo-quanh-nam', costType: 'co-ban-ve',
@@ -316,7 +316,7 @@ export function seedArticles(): Article[] {
       highlights: L('Bốn tầng kể bốn câu chuyện: phụ nữ trong lịch sử (Bà Trưng, Bà Triệu), trong gia đình & nghề truyền thống (dệt lụa, làm gốm, tranh dân gian), trong kháng chiến và phụ nữ thời đổi mới – hội nhập (doanh nhân, nghệ sĩ, nhà khoa học). Bộ sưu tập áo dài qua các thập kỷ là điểm nhấn thị giác.', 'Four floors, four stories: women in history (the Trung and Trieu sisters), family and traditional trades (silk, pottery, folk painting), resistance years and women in the reform era — entrepreneurs, artists, scientists. The decades-spanning ao dai collection is a visual highlight.'),
       experience: L('Đi chậm, dành thời gian ở góc “ký ức” nghe kể chuyện bằng tai nghe. Cửa hàng lưu niệm bán sản phẩm thủ công do phụ nữ các làng nghề làm — mua quà rất có ý nghĩa. Sân trong có cây xanh và ghế nghỉ.', 'Take it slowly, lingering at the memory corner with its audio stories. The gift shop sells crafts made by women’s village collectives — meaningful souvenirs. The green courtyard offers a rest.'),
       tips: L('Kết hợp dạo phố cổ, Nhà thờ Lớn và Hồ Gươm cuối tuần. Gửi xe ở Lý Thường Kiệt / Lê Văn Linh. Chương trình “Ngày của mẹ” và 8/3 có nhiều hoạt động đặc biệt — theo dõi fanpage bảo tàng.', 'Combine with the Old Quarter, St Joseph’s Cathedral and Hoan Kiem Lake. Park on Ly Thuong Kiet. Mother’s Day and March 8 bring special programmes — check the museum fanpage.'),
-      views: 33900,
+      views: 0,
     }),
     art({
       slug: 'workshop-tranh-hang-trong', category: 'trien-lam-workshop', district: 'Hoàn Kiếm', timeStatus: 'sap-dien-ra', costType: 'co-ban-ve',
@@ -332,7 +332,7 @@ export function seedArticles(): Article[] {
       highlights: L('Dưới sự hướng dẫn của nghệ nhân, bạn sẽ in các mẫu kinh điển: “Cá chép trông trăng”, “Chợ quê”, “Vinh quy” bằng mộc bản khắc tay — mỗi màu là một bản khắc riêng, phải phết màu sáp ong thủ công. Thành phẩm được bồi lụa, đóng khung gỗ và ký tên.', 'Guided by artisans, print classics — “Carp watching the moon”, “Village market”, “The scholar’s return” — each colour from its own hand-carved block with beeswax-based pigment. Finished pieces are silk-mounted, wood-framed and signed.'),
       experience: L('Không gian workshop trưng bày nhiều mộc bản cổ và tranh gốc. Tiếng kể chuyện nghệ nhân, mùi màu bột và giấy dó tạo nên trải nghiệm rất “Hà Nội xưa”. Chụp ảnh quá trình in rất đẹp cho mạng xã hội.', 'The studio displays antique blocks and original paintings; artisans’ stories, pigment and do-paper scents make it pure old Hanoi. Process photos turn out beautifully.'),
       tips: L('Mặc đồ không sợ dính màu. Đặt chỗ trước vì lớp giới hạn 12 người. Kết hợp dạo Nhà thờ Lớn, phố Hàng Trống – Hàng Gai mua lụa và đồ lưu niệm. Sản phẩm mang về ngay trong ngày.', 'Wear clothes that can take pigment stains. Book ahead — classes cap at 12. Pair with St Joseph’s Cathedral and silk shopping on Hang Gai; take your framed piece home the same day.'),
-      views: 29600,
+      views: 0,
     }),
     art({
       slug: 'trien-lam-heritage-space', category: 'trien-lam-workshop', district: 'Nam Từ Liêm', timeStatus: 'sap-dien-ra', costType: 'mien-phi',
@@ -348,7 +348,7 @@ export function seedArticles(): Article[] {
       highlights: L('Mùa triển lãm cuối năm quy tụ nghệ sĩ sắp đặt, video art và trình diễn của Việt Nam – Hàn Quốc với chủ đề ký ức đô thị và di sản phi vật thể. Nhiều tác phẩm tương tác với ánh sáng, âm thanh và vật liệu tái chế — trải nghiệm đa giác quan cho người xem.', 'This season gathers Vietnamese–Korean installation, video and performance artists around urban memory and intangible heritage. Interactive light, sound and recycled-material works offer a multisensory experience.'),
       experience: L('Đi buổi chiếu sáng tự nhiên qua kính mặt tiền buổi sáng chụp rất đẹp. Buổi tối cuối tuần có talk với nghệ sĩ. Kết hợp dạo Mỹ Đình, sân vận động quốc gia và phố ẩm thực Trần Bình.', 'Morning daylight through the glazed facade photographs beautifully. Weekend evenings bring artist talks. Pair with My Dinh stadium area and Tran Binh food street.'),
       tips: L('Miễn phí nhưng nên theo dõi lịch talk để gặp nghệ sĩ. Gửi xe hầm Dolphin Plaza. Tránh Thứ Hai (đóng cửa). Kết hợp workshop nghệ sĩ cuối tuần nếu có thông báo.', 'Free entry — follow the talk schedule to meet artists. Park in the Dolphin Plaza basement; closed Mondays. Watch for weekend artist workshops.'),
-      views: 18400,
+      views: 0,
     }),
     art({
       slug: 'bao-tang-lich-su-quan-su', category: 'bao-tang', district: 'Ba Đình', timeStatus: 'mo-quanh-nam', costType: 'mien-phi',
@@ -365,7 +365,7 @@ export function seedArticles(): Article[] {
       highlights: L('Điểm nhấn: máy bay, xe tăng và pháo trưng bày ngoài trời, bản đồ các chiến dịch lớn (Điện Biên Phủ, Đường mòn Hồ Chí Minh), thư – nhật ký chiến sĩ và các chuyên đề về lực lượng vũ trang nhân dân. Rất phù hợp cho chuyến đi thực tế của lớp học lịch sử.', 'Outdoor aircraft, tanks and artillery; campaign maps (Dien Bien Phu, the Ho Chi Minh Trail), soldiers’ letters and diaries, and galleries on the people’s armed forces — ideal for history class field trips.'),
       experience: L('Leo Kỳ đài ngắm toàn cảnh trung tâm Ba Đình – Hoàn Kiếm từ trên cao. Chụp ảnh xe tăng, máy bay ngoài sân rất ấn tượng cho các bạn trẻ yêu lịch sử và kỹ thuật quân sự.', 'Climb the Flag Tower for a panorama over Ba Dinh–Hoan Kiem. Tanks and aircraft in the yard make striking photos for history and technology enthusiasts.'),
       tips: L('Mang giấy tờ tuỳ thân khi vào khu di tích. Tránh buổi trưa nắng gắt. Kết hợp tham quan Đoan Môn, di tích 18 Hoàng Diệu (hầm chỉ huy) ngay trong Hoàng thành.', 'Carry ID into the heritage zone. Avoid harsh midday sun. Combine with Doan Mon Gate and the 18 Hoang Dieu command bunker inside the Citadel.'),
-      views: 31400,
+      views: 0,
     }),
     art({
       slug: 'wishmas-market-2026', category: 'su-kien-van-hoa', district: 'Tây Hồ', timeStatus: 'dang-dien-ra', costType: 'mien-phi',
@@ -382,7 +382,7 @@ export function seedArticles(): Article[] {
       highlights: L('Các gian hàng quà tặng Giáng sinh, đồ trang trí thủ công, bánh ngọt, đồ uống nóng cùng không gian chụp ảnh lung linh khi phố lên đèn.', 'Holiday gift stalls, handmade ornaments, pastries, warm drinks and glowing evening photo corners.'),
       experience: L('Ghé vào khung giờ chiều muộn từ 16:30 để vừa dạo chợ trong nắng dịu vừa đón khoảnh khắc đèn Giáng sinh thắp sáng.', 'Visit around 4:30 PM to browse in soft afternoon light and catch the lights turning on at dusk.'),
       tips: L('Nên đi cùng bạn bè hoặc gia đình và mặc ấm khi dạo ngoài trời buổi tối. Gửi xe tại khu vực bãi xe công viên Ciputra.', 'Dress warmly for the open-air evening breeze and park at the designated Ciputra Central Park lot.'),
-      views: 19400,
+      views: 0,
     }),
     art({
       slug: 'japanese-film-fest-2026', category: 'su-kien-van-hoa', district: 'Ba Đình', timeStatus: 'dang-dien-ra', costType: 'co-ban-ve',
@@ -400,7 +400,7 @@ export function seedArticles(): Article[] {
       highlights: L('Tuyển tập 10 bộ phim đặc sắc phản ánh đời sống, thẩm mỹ và câu chuyện đương đại của Nhật Bản, có phụ đề tiếng Việt.', 'A curated lineup of 10 notable films exploring contemporary Japanese life and aesthetics, with Vietnamese subtitles.'),
       experience: L('Không khí rạp chiếu trang nhã, dễ gặp gỡ cộng đồng yêu phim và giao lưu sau suất chiếu.', 'A welcoming cinema atmosphere ideal for film buffs and post-screening conversations.'),
       tips: L('Đặt vé sớm trên trang chính thức của Japan Foundation hoặc quầy vé 87 Láng Hạ để chọn suất chiếu đẹp cuối tuần.', 'Book early via the Japan Foundation site or box office at 87 Lang Ha for popular weekend slots.'),
-      views: 24600,
+      views: 0,
     }),
     art({
       slug: 'trai-nghiem-dem-den-ngoc-son', category: 'su-kien-van-hoa', district: 'Hoàn Kiếm', timeStatus: 'dang-dien-ra', costType: 'co-ban-ve',
@@ -417,7 +417,7 @@ export function seedArticles(): Article[] {
       highlights: L('Không gian cầu Thê Húc rực đỏ trên mặt hồ tĩnh lặng, câu chuyện truyền thuyết Hồ Hoàn Kiếm và thanh âm nhạc cụ dân tộc.', 'The crimson glow of The Huc Bridge over calm water, Hoan Kiem legends and live traditional instruments.'),
       experience: L('Phù hợp kết hợp dạo phố đi bộ Hồ Gươm buổi tối cùng gia đình hoặc khách du lịch quốc tế.', 'Easy to pair with an evening stroll around the Hoan Kiem walking street for families or visiting friends.'),
       tips: L('Đi bộ từ các bãi gửi xe phố Lý Thái Tổ hoặc Hàng Bài vì khu vực quanh hồ hạn chế phương tiện cuối tuần.', 'Walk from parking lots on Ly Thai To or Hang Bai as lakeside streets are pedestrianised on weekends.'),
-      views: 21500,
+      views: 0,
     }),
     art({
       slug: 'sac-hoa-da-quy-tay-nguyen', category: 'su-kien-van-hoa', district: 'Sơn Tây', timeStatus: 'dang-dien-ra', costType: 'co-ban-ve',
@@ -434,7 +434,7 @@ export function seedArticles(): Article[] {
       highlights: L('Màn trình diễn cồng chiêng, sắc vàng dã quỳ mùa đông và không gian ẩm thực, thủ công đặc trưng.', 'Gong ensembles, winter wild sunflowers and regional culinary and craft displays.'),
       experience: L('Lựa chọn lý tưởng cho chuyến đi dã ngoại nửa ngày hoặc cả ngày rời xa phố thị đông đúc.', 'Ideal for a half-day or full-day weekend excursion away from the busy city centre.'),
       tips: L('Chuẩn bị giày đi bộ thoải mái, mũ và nước uống vì khuôn viên làng văn hoá rất rộng.', 'Wear comfortable walking shoes and bring water as the village grounds are expansive.'),
-      views: 17300,
+      views: 0,
     }),
     art({
       slug: 'countdown-ha-noi-2027', category: 'su-kien-van-hoa', district: 'Hoàn Kiếm', timeStatus: 'sap-dien-ra', costType: 'mien-phi',
@@ -452,7 +452,7 @@ export function seedArticles(): Article[] {
       highlights: L('Sân khấu âm nhạc ngoài trời, ca múa nhạc Thăng Long tại Quảng trường phía Đông và khoảnh khắc đếm ngược đón năm mới 2027.', 'Open-air music stages, Thang Long performances on the eastern square and the collective countdown to 2027.'),
       experience: L('Không khí lễ hội sôi động từ chiều tối, thích hợp đi theo nhóm bạn để ghi lại những khung hình đô thị rực rỡ.', 'Festive energy builds from early evening, making it ideal for groups capturing urban night photography.'),
       tips: L('Đến sớm để chọn vị trí thuận lợi, đi phương tiện công cộng vì nhiều tuyến phố cấm xe và bảo quản kỹ đồ dùng cá nhân.', 'Arrive early, use public transit due to road closures and keep personal belongings secure in large crowds.'),
-      views: 58900,
+      views: 0,
     }),
     art({
       slug: 'cho-phien-vung-cao-2027', category: 'su-kien-van-hoa', district: 'Sơn Tây', timeStatus: 'sap-dien-ra', costType: 'co-ban-ve',
@@ -470,7 +470,7 @@ export function seedArticles(): Article[] {
       highlights: L('Gian hàng đặc sản địa phương, trang phục thổ cẩm, khèn Mông, thắng cố và nhiều trò chơi dân gian tương tác.', 'Regional produce stalls, woven brocade, H’mong khen music, local dishes and hands-on folk games.'),
       experience: L('Rất giàu chất liệu cho bài ảnh chân dung, ẩm thực và không khí du xuân sớm của gia đình Thủ đô.', 'Rich in visual storytelling for portrait, culinary and early-spring cultural photography.'),
       tips: L('Khởi hành buổi sáng để tận hưởng trọn vẹn phiên chợ và tránh kẹt xe cửa ngõ phía Tây.', 'Leave early in the morning to enjoy peak market energy and beat western-corridor traffic.'),
-      views: 26700,
+      views: 0,
     }),
     art({
       slug: 'golden-disc-awards-41', category: 'su-kien-van-hoa', district: 'Đông Anh', timeStatus: 'sap-dien-ra', costType: 'co-ban-ve',
@@ -488,7 +488,7 @@ export function seedArticles(): Article[] {
       highlights: L('Thảm đỏ quy tụ dàn sao K-pop, sân khấu dàn dựng hiện đại và không khí cộng đồng người hâm mộ sôi động.', 'Star-studded K-pop red carpet, flagship stage production and lively fan culture.'),
       experience: L('Thu hút lượng lớn khán giả trẻ trong nước và quốc tế đến khu vực Đông Anh dịp đầu năm 2027.', 'Draws young audiences from across Vietnam and abroad to Dong Anh in early 2027.'),
       tips: L('Chỉ mua vé qua kênh phân phối chính thức và lên phương án di chuyển qua cầu Nhật Tân hoặc Đông Trù sớm.', 'Purchase tickets only through official channels and plan early transit across Nhat Tan or Dong Tru bridge.'),
-      views: 64200,
+      views: 0,
     }),
     art({
       slug: 'color-fiesta-18', category: 'su-kien-van-hoa', district: 'Đông Anh', timeStatus: 'sap-dien-ra', costType: 'co-ban-ve',
@@ -506,7 +506,7 @@ export function seedArticles(): Article[] {
       highlights: L('Trang phục cosplay công phu, khu sáng tác nghệ thuật độc lập và tinh thần cộng đồng cởi mở.', 'Elaborate cosplay builds, indie artist alleys and an energetic community atmosphere.'),
       experience: L('Cơ hội tuyệt vời để tác nghiệp ảnh đường phố sáng tạo và gặp gỡ các hoạ sĩ minh hoạ trẻ.', 'Ideal for capturing vibrant creative portraiture and meeting young illustrators.'),
       tips: L('Kiểm tra trước quy định đạo cụ cosplay và mang theo nước uống, pin dự phòng cho cả ngày tham gia.', 'Check cosplay prop rules in advance and carry water plus a power bank for the full day.'),
-      views: 31800,
+      views: 0,
     }),
     art({
       slug: 'nhung-thanh-pho-mo-mang-2026', category: 'su-kien-van-hoa', district: 'Đông Anh', timeStatus: 'sap-dien-ra', costType: 'co-ban-ve',
@@ -524,7 +524,7 @@ export function seedArticles(): Article[] {
       highlights: L('Dàn 11 nghệ sĩ biểu diễn cùng ban nhạc sống, ánh sáng hoàng hôn và văn hoá festival đặc trưng của giới trẻ Hà Nội.', 'Eleven live-band performances, golden-hour staging and signature Hanoi youth festival energy.'),
       experience: L('Phù hợp đi theo nhóm bạn, đón nắng chiều và hoà mình vào không gian âm nhạc đến tối muộn.', 'Great for groups catching sunset sets and singing along into the night.'),
       tips: L('Mang áo khoác nhẹ vì nhiệt độ ngoài trời giảm nhanh sau 18:00 tháng 1.', 'Bring a warm layer as outdoor evening temperatures drop briskly in January.'),
-      views: 42900,
+      views: 0,
     }),
     art({
       slug: 'cho-hoa-xuan-phu-thuong-2027', category: 'su-kien-van-hoa', district: 'Tây Hồ', timeStatus: 'sap-dien-ra', costType: 'mien-phi',
@@ -542,7 +542,7 @@ export function seedArticles(): Article[] {
       highlights: L('Hàng trăm gốc đào thế, hoa cảnh mùa xuân, không khí mua bán nhộn nhịp và vẻ đẹp làng nghề truyền thống.', 'Hundreds of sculpted peach trees, spring blooms, lively trading and authentic craft-village character.'),
       experience: L('Khung giờ sáng sớm từ 07:00 đến 09:00 lý tưởng để chụp ánh sáng dịu, nụ đào còn đọng sương.', 'Early mornings between 7 AM and 9 AM offer soft light and dewy blossoms ideal for photography.'),
       tips: L('Mặc trang phục gọn gàng, đi giày dễ di chuyển và hỏi trước giá nếu có nhu cầu chọn cây về nhà.', 'Wear practical footwear and confirm pricing before selecting plants or branches to take home.'),
-      views: 28400,
+      views: 0,
     }),
     art({
       slug: 'khong-gian-checkpoint', category: 'khac', district: 'Hoàn Kiếm', timeStatus: 'dang-dien-ra', costType: 'mien-phi',
@@ -559,7 +559,7 @@ export function seedArticles(): Article[] {
       highlights: L('Kệ sách nghệ thuật nhập khẩu và tự xuất bản, khu vực đọc miễn phí, triển lãm mini về nhiếp ảnh đường phố Hà Nội và workshop làm zine / in riso. Đây cũng là điểm hẹn của cộng đồng xuất bản độc lập tại Hà Nội.', 'Imported and self-published art books, a free reading corner, mini exhibitions on Hanoi street photography and zine/risograph workshops — a hub for the city’s indie publishing community.'),
       experience: L('Ngồi đọc sách, ngắm phố cổ qua cửa sổ, trò chuyện với người làm sách. Không gian nhỏ nên rất yên tĩnh — phù hợp cho ai muốn nạp lại năng lượng sáng tạo giữa phố cổ ồn ào.', 'Read, watch the Old Quarter from the window, chat with the makers. Small and quiet — perfect to recharge creativity amid the rightly noisy Old Quarter.'),
       tips: L('Không gian nhỏ, nên đi nhóm dưới 6 người. Giờ mở cửa giới hạn cuối tuần — kiểm tra fanpage trước khi đến. Kết hợp dạo phố cổ, Nhà thờ Lớn và các gallery quanh đó.', 'Small space — come in groups under six. Weekend hours only; check the fanpage before visiting. Pair with the Cathedral and nearby galleries.'),
-      views: 15800,
+      views: 0,
     }),
   ];
   // Concrete calendar windows + taxonomy overrides ([CTĐ26] BND)

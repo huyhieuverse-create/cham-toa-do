@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Bookmark, Camera, Clock, ExternalLink, Facebook, Film, Link2, MapPin, MessageSquare, Send, Share2, Star, Tag, Ticket, CalendarDays, Compass } from 'lucide-react';
@@ -7,7 +7,7 @@ import { loc, t, FB_URL, displayDates } from '../i18n';
 import { SafeImage } from '../components/Logo';
 import { Badges, BookmarkBtn, ArticleCard } from '../components/Hero';
 import { isVideoMedia } from '../services/mediaStorage';
-import { addCommunityReview, addReviewComment } from '../services/contentStore';
+import { addCommunityReview, addReviewComment, getArticleViews, recordArticleView, subscribeViews } from '../services/contentStore';
 import type { Article, CommunityReview, LocalizedText, ReviewComment } from '../types';
 
 function renderRich(text: string) {
@@ -91,6 +91,17 @@ export default function ArticleDetail() {
   const { slug } = useParams();
   const { lang, store, openLightbox, showToast } = useApp();
   const a = store.articles.find((x) => x.slug === slug);
+  const [viewCount, setViewCount] = useState(() => (slug ? getArticleViews(slug) : 0));
+
+  useEffect(() => {
+    if (!slug) return;
+    setViewCount(getArticleViews(slug));
+    const unsub = subscribeViews(() => setViewCount(getArticleViews(slug)));
+    if (a) {
+      void recordArticleView(a.slug).then((n) => setViewCount(n));
+    }
+    return unsub;
+  }, [slug, a?.slug]);
 
   if (!a) {
     return (
@@ -146,7 +157,7 @@ export default function ArticleDetail() {
             <span><b className="text-primaryDark">{lang === 'vi' ? 'Biên tập:' : 'Edited by:'}</b> {lang === 'vi' ? 'Chấm Toạ Độ' : 'Cham Toa Do'}</span>
             <span className="tabular">{t(lang, 'updated')}: {a.updatedAt}</span>
             <span className="inline-flex items-center gap-1.5"><MapPin size={13} className="text-accent" />{a.district}</span>
-            <span className="tabular">{a.views.toLocaleString('vi-VN')} {lang === 'vi' ? 'lượt xem' : 'views'}</span>
+            <span className="tabular">{viewCount.toLocaleString('vi-VN')} {lang === 'vi' ? 'lượt xem' : 'views'}</span>
           </div>
           <div className="mt-4 flex flex-wrap gap-2.5">
             <button onClick={() => openLightbox(a.gallery, 0, loc(lang, a.title))} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-5 py-2.5 text-[13px] font-semibold hover:bg-accent transition-colors"><Camera size={15} /> {t(lang, 'viewGallery')}</button>

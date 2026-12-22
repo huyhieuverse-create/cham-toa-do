@@ -1,6 +1,6 @@
 import type { StoreData, Article, CommunityReview, ReviewComment, PhotoEssay, FanPost, SiteSettings, FbSyncSettings } from '../types';
 import { seedStore, defaultSettings } from '../data/seed';
-import { cloudEnabled, fetchStoreRow, pushStoreRow, insertSubmission, fetchSubmissions, updateSubmissionStatus, getAccessToken } from './supabase';
+import { cloudEnabled, fetchArticleViews, fetchStoreRow, pushStoreRow, insertSubmission, fetchSubmissions, updateSubmissionStatus, getAccessToken, incrementArticleView } from './supabase';
 import { ARTICLE_COORDS } from '../data/geo';
 
 /**
@@ -13,6 +13,8 @@ const BOOKMARK_KEY = 'chamtoado.bookmarks.v1';
 const SUBMISSIONS_KEY = 'chamtoado.submissions.v1';
 const REVIEWS_LOCAL_KEY = 'chamtoado.reviews.v1';
 const REVIEW_COMMENTS_LOCAL_KEY = 'chamtoado.review_comments.v1';
+const REAL_VIEWS_KEY = 'chamtoado.real_views.v1';
+const VIEWED_SESSION_KEY = 'chamtoado.viewed_slugs.v1';
 
 type Listener = () => void;
 let cache: StoreData | null = null;
@@ -200,7 +202,12 @@ function migrateStore(p: StoreData): StoreData {
     };
   });
 
-  p.version = 4;
+  if ((p.version || 0) < 5) {
+    // Remove legacy fake/seeded view counts; real counts live in article_views (Supabase) / REAL_VIEWS_KEY.
+    p.articles = p.articles.map((a) => ({ ...a, views: 0 }));
+  }
+
+  p.version = 5;
   return p;
 }
 
@@ -311,7 +318,9 @@ export function replaceStore(data: StoreData) {
 }
 /** Cloud boot: pull the shared store if configured; seed it once an admin is signed in. */
 export async function initCloud(): Promise<void> {
-  if (!cloudEnabled() || isCloudPushInFlight()) return;
+  if (!cloudEnabled()) return;
+  void syncArticleViewsFromCloud();
+  if (isCloudPushInFlight()) return;
   try {
     const remote = await fetchStoreRow();
     if (isCloudPushInFlight()) return; // never clobber a local edit/delete started during fetch
@@ -319,6 +328,94 @@ export async function initCloud(): Promise<void> {
     const token = await getAccessToken();
     if (token) await pushStoreRow(load());
   } catch { /* offline — local data keeps the site working */ }
+}
+
+/* ------- real visitor view counter (zero fake/seeded counts) ------- */
+let cloudViewsMap: Record<string, number> | null = null;
+let cloudViewsChecked = false;
+const viewListeners = new Set<Listener>();
+function notifyViews() { viewListeners.forEach((l) => l()); }
+export function subscribeViews(l: Listener) { viewListeners.add(l); return () => { viewListeners.delete(l); }; }
+export function hasCloudViewCounter(): boolean { return cloudViewsMap !== null; }
+export function hasCheckedCloudViewCounter(): boolean { return cloudViewsChecked; }
+
+function getLocalRealViews(): Record<string, number> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(REAL_VIEWS_KEY) || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+function setLocalRealViews(map: Record<string, number>) {
+  try { localStorage.setItem(REAL_VIEWS_KEY, JSON.stringify(map)); } catch { /* quota */ }
+}
+function getViewedSessionSlugs(): Set<string> {
+  try {
+    const arr = JSON.parse(sessionStorage.getItem(VIEWED_SESSION_KEY) || '[]');
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+function markViewedInSession(slug: string) {
+  const s = getViewedSessionSlugs();
+  s.add(slug);
+  try { sessionStorage.setItem(VIEWED_SESSION_KEY, JSON.stringify([...s])); } catch { /* ignore */ }
+}
+
+export async function syncArticleViewsFromCloud(): Promise<void> {
+  if (!cloudEnabled()) {
+    cloudViewsChecked = true;
+    notifyViews();
+    return;
+  }
+  const map = await fetchArticleViews();
+  cloudViewsChecked = true;
+  if (map !== null) {
+    cloudViewsMap = map;
+    notifyViews();
+  } else {
+    notifyViews();
+  }
+}
+
+export function getArticleViews(slug: string): number {
+  if (!slug) return 0;
+  if (cloudViewsMap !== null) {
+    return Math.max(0, Number(cloudViewsMap[slug]) || 0);
+  }
+  return Math.max(0, Number(getLocalRealViews()[slug]) || 0);
+}
+
+/**
+ * Record 1 real view per session per article slug (prevents React StrictMode double-counting & F5 spam).
+ * Uses atomic Supabase RPC when `article_views` is installed, else localStorage real-visit fallback.
+ */
+export async function recordArticleView(slug: string): Promise<number> {
+  if (!slug) return 0;
+  const viewed = getViewedSessionSlugs();
+  if (viewed.has(slug)) {
+    return getArticleViews(slug);
+  }
+  markViewedInSession(slug);
+
+  if (cloudEnabled()) {
+    const cloudCount = await incrementArticleView(slug);
+    if (cloudCount !== null) {
+      cloudViewsMap = { ...(cloudViewsMap || {}), [slug]: cloudCount };
+      cloudViewsChecked = true;
+      notifyViews();
+      return cloudCount;
+    }
+  }
+
+  const local = getLocalRealViews();
+  const nextCount = Math.max(0, Number(local[slug]) || 0) + 1;
+  local[slug] = nextCount;
+  setLocalRealViews(local);
+  notifyViews();
+  return nextCount;
 }
 export function subscribe(l: Listener) { listeners.add(l); return () => { listeners.delete(l); }; }
 export function getStore(): StoreData { return load(); }

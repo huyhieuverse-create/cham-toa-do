@@ -178,3 +178,45 @@ export async function updateSubmissionStatus(id: string, status: string): Promis
     return r.ok;
   } catch { return false; }
 }
+
+
+/** Real cross-device article views table (public read) + atomic increment RPC. */
+export async function fetchArticleViews(): Promise<Record<string, number> | null> {
+  const cfg = supaConfig(); if (!cfg) return null;
+  try {
+    const r = await fetch(`${cfg.url}/rest/v1/article_views?select=slug,view_count`, {
+      headers: restHeaders(cfg),
+      cache: 'no-store',
+    });
+    if (!r.ok) return null;
+    const rows = await r.json().catch(() => null);
+    if (!Array.isArray(rows)) return null;
+    const map: Record<string, number> = {};
+    for (const row of rows) {
+      if (row && typeof row.slug === 'string') {
+        map[row.slug] = Math.max(0, Number(row.view_count) || 0);
+      }
+    }
+    return map;
+  } catch {
+    return null;
+  }
+}
+
+export async function incrementArticleView(slug: string): Promise<number | null> {
+  const cfg = supaConfig(); if (!cfg || !slug) return null;
+  try {
+    const r = await fetch(`${cfg.url}/rest/v1/rpc/increment_article_view`, {
+      method: 'POST',
+      headers: restHeaders(cfg),
+      body: JSON.stringify({ p_slug: slug }),
+      cache: 'no-store',
+    });
+    if (!r.ok) return null;
+    const val = await r.json().catch(() => null);
+    const n = Number(val);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}

@@ -11,6 +11,7 @@ import { FanpageFeed } from '../components/PhotoSections';
 import EventsCalendar from '../components/EventsCalendar';
 import MapView from '../components/MapView';
 import { SafeImage } from '../components/Logo';
+import { getArticleViews, subscribeViews } from '../services/contentStore';
 
 const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
@@ -35,7 +36,10 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
   const [visible, setVisible] = useState(9);
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [viewsTick, setViewsTick] = useState(0);
   const listingRef = useRef<HTMLElement>(null);
+
+  useEffect(() => subscribeViews(() => setViewsTick((n) => n + 1)), []);
 
   useEffect(() => {
     const tab: ActiveTab = (CATEGORIES as string[]).includes(filters.category) ? (filters.category as ActiveTab) : 'home';
@@ -82,7 +86,7 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
   // Balanced multi-category showcase strip so no single museum dominates the hero
   const showcase = useMemo(() => {
     const order: CategoryKey[] = ['su-kien-van-hoa', 'bao-tang', 'trien-lam-workshop', 'khac'];
-    const buckets = order.map((cat) => store.articles.filter((a) => a.category === cat).sort((x, y) => y.views - x.views));
+    const buckets = order.map((cat) => store.articles.filter((a) => a.category === cat).sort((x, y) => getArticleViews(y.slug) - getArticleViews(x.slug)));
     const picked: typeof store.articles = [];
     for (let round = 0; picked.length < 8; round++) {
       let added = false;
@@ -92,7 +96,7 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
       if (!added) break;
     }
     return picked;
-  }, [store]);
+  }, [store, viewsTick]);
 
   const highlights = useMemo(() => {
     const weekIds = store.settings?.weekIds || [];
@@ -103,7 +107,7 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
     const timely = store.articles.filter((a) => a.timeStatus === 'dang-dien-ra' || a.timeStatus === 'sap-dien-ra');
     const rest = store.articles.filter((a) => !timely.includes(a));
     // Ensure balanced variety across categories
-    const pool = [...timely.sort((x, y) => y.views - x.views), ...rest.sort((x, y) => y.views - x.views)];
+    const pool = [...timely.sort((x, y) => getArticleViews(y.slug) - getArticleViews(x.slug)), ...rest.sort((x, y) => getArticleViews(y.slug) - getArticleViews(x.slug))];
     const out: typeof store.articles = [];
     const seenCat = new Set<string>();
     for (const a of pool) {
@@ -115,7 +119,7 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
       if (!out.includes(a)) out.push(a);
     }
     return out;
-  }, [store]);
+  }, [store, viewsTick]);
 
   const results = useMemo(() => {
     const q = strip(filters.query.trim());
@@ -131,11 +135,11 @@ export default function Home({ explore, onActiveTabChange }: { explore: ExploreS
       return true;
     });
     list = [...list].sort((x, y) =>
-      filters.sort === 'popular' ? y.views - x.views :
+      filters.sort === 'popular' ? (getArticleViews(y.slug) - getArticleViews(x.slug) || y.createdAt - x.createdAt) :
       filters.sort === 'ending' ? (endScore(x) - endScore(y) || y.createdAt - x.createdAt) :
       y.createdAt - x.createdAt);
     return list;
-  }, [store, filters]);
+  }, [store, filters, viewsTick]);
 
   const shown = results.slice(0, visible);
   const step = filters.density === 'dense' ? 12 : filters.density === 'sparse' ? 4 : 6;
