@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 /** Resolves relative public asset paths (e.g. "assets/articles/x.jpg") safely under any Vite BASE_URL. */
 export function resolveAssetUrl(src: string): string {
@@ -48,10 +48,47 @@ export function Wordmark({ lang = 'vi', light = false, large = false }: { lang?:
 }
 
 /** Image with graceful editorial fallback if the remote URL fails. */
-export function SafeImage({ src, alt = '', className = '', ratioClass = '' }: { src: string; alt?: string; className?: string; ratioClass?: string }) {
-  const [err, setErr] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+export function SafeImage({
+  src,
+  alt = '',
+  className = '',
+  ratioClass = '',
+  loading = 'lazy',
+  onNaturalLoad,
+}: {
+  src: string;
+  alt?: string;
+  className?: string;
+  ratioClass?: string;
+  loading?: 'lazy' | 'eager';
+  onNaturalLoad?: (dims: { width: number; height: number }) => void;
+}) {
   const resolved = resolveAssetUrl(src);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [err, setErr] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const isInline = /^(data:|blob:)/i.test(resolved);
+
+  useEffect(() => {
+    setErr(false);
+    setRetry(0);
+    setLoaded(false);
+  }, [resolved]);
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+      onNaturalLoad?.({ width: el.naturalWidth, height: el.naturalHeight });
+    }
+  }, [resolved, retry, onNaturalLoad]);
+
+  const imgSrc =
+    retry === 1 && resolved && !isInline
+      ? `${resolved}${resolved.includes('?') ? '&' : '?'}r=1`
+      : resolved;
+
   if (err || !resolved) {
     return (
       <div className={`flex items-center justify-center bg-gradient-to-br from-primary via-accent to-accentLight ${ratioClass} ${className}`} aria-label={alt}>
@@ -61,8 +98,22 @@ export function SafeImage({ src, alt = '', className = '', ratioClass = '' }: { 
   }
   return (
     <div className={`bg-beige2 ${ratioClass} overflow-hidden`}>
-      <img src={resolved} alt={alt} loading="lazy" onError={() => setErr(true)} onLoad={() => setLoaded(true)}
-        className={`${className} ${loaded ? 'opacity-100' : 'opacity-0'} transition-opacity duration-700`} />
+      <img
+        key={`${resolved}-${retry}`}
+        ref={imgRef}
+        src={imgSrc}
+        alt={alt}
+        loading={loading}
+        onError={() => {
+          if (retry === 0 && !isInline) setRetry(1);
+          else setErr(true);
+        }}
+        onLoad={(e) => {
+          setLoaded(true);
+          onNaturalLoad?.({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight });
+        }}
+        className={`${className} ${loaded ? 'opacity-100' : 'opacity-0'} transition-opacity duration-500`}
+      />
     </div>
   );
 }

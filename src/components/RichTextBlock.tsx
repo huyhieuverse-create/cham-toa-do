@@ -14,6 +14,7 @@ import {
 } from '../services/richText';
 import { useUndoRedo } from '../utils/useUndoRedo';
 import { SafeImage } from './Logo';
+import ImageCropModal, { type CropResult } from './ImageCropModal';
 
 /** **bold** / __underline__ / *italic* inline rendering for preview + article pages. */
 export function renderInline(text: string) {
@@ -35,7 +36,7 @@ function Preview({ text }: { text: string }) {
         if (b.type === 'h3') return <h4 key={i} className="!font-serif !text-[18px] !font-bold !text-primaryDark mt-5 first:mt-0 mb-2">{renderInline(b.text)}</h4>;
         if (b.type === 'img') return (
           <figure key={i} className="my-5">
-            <div className="rounded-2xl overflow-hidden border border-line"><SafeImage src={b.src} alt={b.caption} className="w-full max-h-[360px] object-cover" /></div>
+            <div className="rounded-2xl overflow-hidden border border-line bg-beige2"><SafeImage src={b.src} alt={b.caption} className="w-full max-h-[520px] object-contain bg-beige2" /></div>
             {b.caption && <figcaption className="mt-2 text-center text-[12.5px] italic text-meta">{b.caption}</figcaption>}
           </figure>
         );
@@ -95,6 +96,7 @@ export default function RichTextBlock({ value, onChange, placeholder, rows = 14 
   const [imgUrl, setImgUrl] = useState('');
   const [imgCap, setImgCap] = useState('');
   const [active, setActive] = useState<ActiveFormats>(DEFAULT_FORMATS);
+  const [cropQueue, setCropQueue] = useState<{ files: File[]; index: number } | null>(null);
 
   const syncDomFromValue = useCallback((md: string) => {
     const el = editorRef.current;
@@ -244,17 +246,37 @@ export default function RichTextBlock({ value, onChange, placeholder, rows = 14 
     insertHtmlBlocks(figHtml);
   };
 
-  const onUpload = async (files: FileList | null) => {
+  const onUpload = (files: FileList | null) => {
     if (!files?.length) return;
+    const list = [...files].slice(0, 6);
+    if (fileRef.current) fileRef.current.value = '';
+    setCropQueue({ files: list, index: 0 });
+  };
+
+  const handleCropConfirm = (res: CropResult) => {
+    const cap = lang === 'vi' ? 'Ảnh trong bài' : 'Photo';
+    const fig = buildEditorFigureHtml(res.dataUrl, cap);
+    if (fig) insertHtmlBlocks(fig);
+    const q = cropQueue;
+    if (q && q.index + 1 < q.files.length) {
+      setCropQueue({ ...q, index: q.index + 1 });
+    } else {
+      setCropQueue(null);
+    }
+  };
+
+  const handleCropSkipAll = async () => {
+    const q = cropQueue;
+    setCropQueue(null);
+    if (!q) return;
     const cap = lang === 'vi' ? 'Ảnh trong bài' : 'Photo';
     const figs: string[] = [];
-    for (const f of [...files].slice(0, 6)) {
+    for (const f of q.files.slice(q.index)) {
       const url = await fileToCompressedDataUrl(f);
       const fig = buildEditorFigureHtml(url, cap);
       if (fig) figs.push(fig);
     }
     if (figs.length) insertHtmlBlocks(figs.join(''));
-    if (fileRef.current) fileRef.current.value = '';
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
@@ -473,6 +495,15 @@ export default function RichTextBlock({ value, onChange, placeholder, rows = 14 
         </span>
         <span className="tabular">{value.length} {lang === 'vi' ? 'ký tự' : 'chars'}</span>
       </div>
+      <ImageCropModal
+        source={cropQueue ? cropQueue.files[cropQueue.index] : null}
+        fileName={cropQueue?.files[cropQueue.index]?.name}
+        initialPreset="original"
+        queueInfo={cropQueue ? { current: cropQueue.index + 1, total: cropQueue.files.length } : undefined}
+        onSkipAll={cropQueue && cropQueue.files.length > 1 ? handleCropSkipAll : undefined}
+        onCancel={() => setCropQueue(null)}
+        onConfirm={handleCropConfirm}
+      />
     </div>
   );
 }

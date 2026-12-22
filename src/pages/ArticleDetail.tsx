@@ -8,7 +8,7 @@ import { resolveAssetUrl, SafeImage } from '../components/Logo';
 import { Badges, BookmarkBtn, ArticleCard } from '../components/Hero';
 import { isVideoMedia } from '../services/mediaStorage';
 import { addCommunityReview, addReviewComment, getArticleViews, recordArticleView, subscribeViews } from '../services/contentStore';
-import type { Article, CommunityReview, LocalizedText, ReviewComment } from '../types';
+import type { Article, CommunityReview, ImageOrientation, LocalizedText, ReviewComment } from '../types';
 
 function renderRich(text: string) {
   return text.split(/(\*\*[^*]+\*\*|__[^_\n]+__|\*[^*\n]+\*)/g).map((seg, i) => {
@@ -33,7 +33,7 @@ function Paragraphs({ text, onOpenImage }: { text: string; onOpenImage?: (src: s
             className="block w-full text-left group cursor-zoom-in rounded-3xl overflow-hidden border border-line bg-beige2"
             title={cap || undefined}
           >
-            <SafeImage src={rawSrc} alt={cap} className="w-full max-h-[580px] object-cover transition-transform duration-500 group-hover:scale-[1.015]" />
+            <SafeImage src={rawSrc} alt={cap} className="w-full max-h-[680px] object-contain bg-beige2 transition-transform duration-500 group-hover:scale-[1.01]" />
           </button>
           {cap && <figcaption className="mt-2.5 text-center text-[12.5px] italic text-meta leading-relaxed">{cap}</figcaption>}
         </figure>
@@ -101,6 +101,11 @@ export default function ArticleDetail() {
   const { lang, store, openLightbox, showToast } = useApp();
   const a = store.articles.find((x) => x.slug === slug);
   const [viewCount, setViewCount] = useState(() => (slug ? getArticleViews(slug) : 0));
+  const [heroNaturalOrientation, setHeroNaturalOrientation] = useState<Exclude<ImageOrientation, 'auto'>>('landscape');
+
+  useEffect(() => {
+    setHeroNaturalOrientation('landscape');
+  }, [slug]);
 
   useEffect(() => {
     if (!slug) return;
@@ -157,7 +162,7 @@ export default function ArticleDetail() {
 
   const galleryBlock = a.gallery.length > 0 ? (
     <div className="my-10">
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 items-start">
         {a.gallery.map((g, i) => {
           const isVid = isVideoMedia(g);
           if (isVid) {
@@ -179,9 +184,15 @@ export default function ArticleDetail() {
               </figure>
             );
           }
+          const galRatio =
+            g.orientation === 'portrait'
+              ? 'aspect-[3/4]'
+              : g.orientation === 'square'
+                ? 'aspect-square'
+                : 'aspect-[4/3]';
           return (
             <button key={i} onClick={() => openLightbox(a.gallery, i, loc(lang, a.title))} className="img-zoom group relative rounded-2xl overflow-hidden border border-line text-left" title={g.caption}>
-              <SafeImage src={g.src} alt={g.caption} ratioClass="aspect-[4/3]" className="w-full h-full object-cover" />
+              <SafeImage src={g.src} alt={g.caption} ratioClass={galRatio} className="w-full h-full object-cover" />
               {i === 0 && g.caption && <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-primaryDark/70 to-transparent text-white text-[12px] px-4 pb-3 pt-8">{g.caption}</span>}
             </button>
           );
@@ -198,11 +209,52 @@ export default function ArticleDetail() {
       </div>
 
       <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }}>
-        <div className="relative rounded-3xl overflow-hidden border border-line group cursor-pointer" onClick={() => openLightbox(a.gallery, 0, loc(lang, a.title))} title={t(lang, 'openLightbox')}>
-          <SafeImage src={a.heroImage} alt={loc(lang, a.title)} ratioClass="aspect-[16/10] md:aspect-[21/9]" className="w-full h-full object-cover" />
-          <div className="absolute left-4 top-4"><Badges a={a} /></div>
-          <span className="absolute right-4 bottom-4 inline-flex items-center gap-2 rounded-full bg-[#0D5107]/70 text-white backdrop-blur px-4 py-2 text-[12px] font-semibold"><Camera size={14} /> {t(lang, 'viewGallery')} ({a.gallery.length})</span>
-        </div>
+        {(() => {
+          const effectiveOrientation =
+            a.heroOrientation && a.heroOrientation !== 'auto'
+              ? a.heroOrientation
+              : heroNaturalOrientation;
+          const handleHeroDims = ({ width, height }: { width: number; height: number }) => {
+            const next: Exclude<ImageOrientation, 'auto'> =
+              height > width * 1.05 ? 'portrait' : width > height * 1.05 ? 'landscape' : 'square';
+            setHeroNaturalOrientation((prev) => (prev === next ? prev : next));
+          };
+          const isPortraitOrSquare = effectiveOrientation === 'portrait' || effectiveOrientation === 'square';
+          return (
+            <div
+              className={`relative rounded-3xl overflow-hidden border border-line group cursor-pointer ${
+                isPortraitOrSquare ? 'bg-beige2/80 py-3 sm:py-5 px-3 flex justify-center' : ''
+              }`}
+              onClick={() => openLightbox(a.gallery, 0, loc(lang, a.title))}
+              title={t(lang, 'openLightbox')}
+            >
+              {isPortraitOrSquare ? (
+                <SafeImage
+                  key={a.slug}
+                  src={a.heroImage}
+                  alt={loc(lang, a.title)}
+                  loading="eager"
+                  onNaturalLoad={handleHeroDims}
+                  className={`${
+                    effectiveOrientation === 'portrait' ? 'max-h-[620px]' : 'max-h-[560px]'
+                  } w-auto max-w-full rounded-2xl object-contain shadow-sm`}
+                />
+              ) : (
+                <SafeImage
+                  key={a.slug}
+                  src={a.heroImage}
+                  alt={loc(lang, a.title)}
+                  loading="eager"
+                  onNaturalLoad={handleHeroDims}
+                  ratioClass="aspect-[16/10] md:aspect-[21/9]"
+                  className="w-full h-full object-cover"
+                />
+              )}
+              <div className="absolute left-4 top-4"><Badges a={a} /></div>
+              <span className="absolute right-4 bottom-4 inline-flex items-center gap-2 rounded-full bg-[#0D5107]/70 text-white backdrop-blur px-4 py-2 text-[12px] font-semibold"><Camera size={14} /> {t(lang, 'viewGallery')} ({a.gallery.length})</span>
+            </div>
+          );
+        })()}
 
         <div className="mt-7 max-w-3xl">
           <h1 className="font-brand text-[34px] leading-[1.12] sm:text-[46px] font-normal text-primaryDark">{loc(lang, a.title)}</h1>

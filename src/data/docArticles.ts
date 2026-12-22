@@ -4306,10 +4306,10 @@ export const DOC_ARTICLES: Article[] = [
       "vi": "Địa chỉ: Cơ sở 1: Số 1 Tràng Tiền, phường Cửa Nam, Hà Nội. Cơ sở 2: Số 216 Trần Quang Khải, phường Hoàn Kiếm, Hà Nội. Giờ tham quan: Buổi sáng: 08:00–12:00. Buổi chiều: 13:30–17:00. Theo lịch công bố trên website, bảo tàng mở cửa từ thứ Ba đến Chủ nhật, nghỉ thứ Hai. Lưu ý quan trọng: Cơ sở 1 tại số 1 Tràng Tiền tạm th",
       "en": "Open to visitors year-round. Please verify opening days before visiting."
     },
-    "heroImage": "https://images.unsplash.com/photo-1565060169194-19fabf63012c?auto=format&fit=crop&w=1200&q=80",
+    "heroImage": "https://images.unsplash.com/photo-1554907984-15263bfd63bd?q=80&w=1400&auto=format&fit=crop",
     "gallery": [
       {
-        "src": "https://images.unsplash.com/photo-1565060169194-19fabf63012c?auto=format&fit=crop&w=1200&q=80",
+        "src": "https://images.unsplash.com/photo-1554907984-15263bfd63bd?q=80&w=1400&auto=format&fit=crop",
         "caption": "Bảo tàng Lịch sử Quốc gia – Hành trình khám phá nghìn năm lịch sử Việt Nam"
       }
     ],

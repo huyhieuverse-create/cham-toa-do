@@ -150,16 +150,24 @@ export function escapeHtml(s: string): string {
 
 export function safeImgUrl(url: string): string {
   const u = String(url || '').trim();
-  if (/^(https?:\/\/|\/|data:image\/)/i.test(u)) return u;
+  if (/^(https?:\/\/|\/|assets\/|data:image\/)/i.test(u)) return u;
   return '';
+}
+
+function resolveEditorImgSrc(src: string): string {
+  if (/^(https?:|data:|blob:)/i.test(src)) return src;
+  const base = import.meta.env.BASE_URL || '/';
+  if (src.startsWith(base)) return src;
+  return `${base}${src.replace(/^\/+/, '')}`;
 }
 
 export function buildEditorFigureHtml(src: string, caption: string): string {
   const safe = safeImgUrl(src);
   if (!safe) return '';
   const escSrc = escapeHtml(safe);
+  const escDisplaySrc = escapeHtml(resolveEditorImgSrc(safe));
   const escCap = escapeHtml(caption.trim());
-  return `<figure contenteditable="false" class="ctd-editor-fig" data-ctd-img="1" data-src="${escSrc}" data-caption="${escCap}"><img src="${escSrc}" alt="${escCap}" draggable="false" />${escCap ? `<figcaption>${escCap}</figcaption>` : ''}<button type="button" class="ctd-fig-del" data-ctd-remove-img="1" aria-label="Xoá ảnh" title="Xoá ảnh">×</button></figure>`;
+  return `<figure contenteditable="false" class="ctd-editor-fig" data-ctd-img="1" data-src="${escSrc}" data-caption="${escCap}"><img src="${escDisplaySrc}" alt="${escCap}" draggable="false" />${escCap ? `<figcaption>${escCap}</figcaption>` : ''}<button type="button" class="ctd-fig-del" data-ctd-remove-img="1" aria-label="Xoá ảnh" title="Xoá ảnh">×</button></figure>`;
 }
 
 export function inlineMarkdownToHtml(text: string): string {

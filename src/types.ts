@@ -4,6 +4,7 @@ export type Lang = 'vi' | 'en';
 export type CategoryKey = 'bao-tang' | 'trien-lam-workshop' | 'su-kien-van-hoa' | 'khac';
 export type TimeStatusKey = 'dang-dien-ra' | 'sap-dien-ra' | 'mo-quanh-nam';
 export type CostTypeKey = 'mien-phi' | 'co-ban-ve';
+export type ImageOrientation = 'auto' | 'landscape' | 'portrait' | 'square';
 
 export interface GalleryImage {
   src: string;
@@ -12,6 +13,7 @@ export interface GalleryImage {
   mimeType?: string;
   sizeBytes?: number;
   poster?: string;
+  orientation?: ImageOrientation;
 }
 export interface LocalizedText { vi: string; en: string; }
 
@@ -45,6 +47,7 @@ export interface Article {
   dates: string;
   schedule: LocalizedText;
   heroImage: string;
+  heroOrientation?: ImageOrientation;
   gallery: GalleryImage[];
   articleSections: ArticleSection[];
   visitorTips: LocalizedText[];

@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, Facebook, ImagePlus, PenLine, Send, Upload, X } from 'lucide-react';
+import { CheckCircle2, Crop, Facebook, ImagePlus, PenLine, Send, Upload, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { t, FB_URL, stext, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
-import { addSubmission, addContribution, fileToCompressedDataUrl } from '../services/contentStore';
+import { addSubmission, addContribution } from '../services/contentStore';
 import { CATEGORIES, COSTS, DISTRICTS, TIMES } from './FilterBar';
 import RichTextBlock from './RichTextBlock';
 import { textToSections } from '../services/richText';
 import { useUndoRedo } from '../utils/useUndoRedo';
-import type { Article, CategoryKey, CostTypeKey, TimeStatusKey } from '../types';
+import type { Article, CategoryKey, CostTypeKey, ImageOrientation, TimeStatusKey } from '../types';
 import { Wordmark } from './Logo';
+import ImageCropModal, { type CropResult } from './ImageCropModal';
 import type { NavSignal } from './Header';
 import { Mail, MapPin } from 'lucide-react';
 
@@ -107,8 +108,9 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
     title: '', contactName: '', contactEmail: '', category: 'khac' as CategoryKey, district: DISTRICTS[1],
     timeStatus: 'dang-dien-ra' as TimeStatusKey, costType: 'mien-phi' as CostTypeKey,
     startDate: '', endDate: '', datesText: '', address: '', hours: '', price: '',
-    cover: '', excerpt: '', content: '', source: '',
+    cover: '', heroOrientation: 'auto' as ImageOrientation, excerpt: '', content: '', source: '',
   });
+  const [cropSource, setCropSource] = useState<File | string | null>(null);
   const formHistory = useUndoRedo<typeof f>(60, 400);
   const fRef = useRef(f);
   fRef.current = f;
@@ -144,7 +146,15 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
     return () => window.removeEventListener('keydown', onKey);
   }, [formHistory, lang, showToast]);
   const lblCls = "mb-1.5 block text-[12px] font-bold uppercase tracking-wider text-primary";
-  const onCover = async (file: File | undefined) => { if (!file) return; set({ cover: await fileToCompressedDataUrl(file) }, true); };
+  const onCover = (file: File | undefined) => {
+    if (!file) return;
+    setCropSource(file);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+  const onCropConfirm = (res: CropResult) => {
+    set({ cover: res.dataUrl, heroOrientation: res.orientation }, true);
+    setCropSource(null);
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,7 +171,7 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
       costType: f.costType, priceNote: { vi: f.price || (f.costType === 'mien-phi' ? 'Miễn phí tham quan' : 'Có bán vé, xem chi tiết'), en: f.price },
       district: f.district, address: f.address, openingHours: { vi: f.hours, en: f.hours },
       dates: f.datesText, schedule: { vi: '', en: '' },
-      heroImage: f.cover, gallery: f.cover ? [{ src: f.cover, caption: 'Ảnh đóng góp' }] : [],
+      heroImage: f.cover, heroOrientation: f.heroOrientation, gallery: f.cover ? [{ src: f.cover, caption: 'Ảnh đóng góp', orientation: f.heroOrientation }] : [],
       articleSections: textToSections(f.content, f.content, []),
       visitorTips: bulletTips.map((line) => ({ vi: line, en: line })),
       tags: [], author: f.contactName.trim() ? `${lang === 'vi' ? 'Bạn đọc' : 'Reader'}: ${f.contactName.trim()}` : (lang === 'vi' ? 'Bạn đọc đóng góp' : 'Reader contribution'),
@@ -214,13 +224,55 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
             <input value={f.price} onChange={(e) => set({ price: e.target.value })} className={input} placeholder={lang === 'vi' ? '40.000đ; miễn vé cho...' : '40,000đ; free for...'} /></label>
         </div>
         <div>
-          <span className={lblCls}>{lang === 'vi' ? 'Ảnh bìa' : 'Cover image'}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <span className="block text-[12px] font-bold uppercase tracking-wider text-primary">{lang === 'vi' ? 'Ảnh bìa' : 'Cover image'}</span>
+            <div className="flex flex-wrap gap-1">
+              {([
+                { key: 'auto', label: lang === 'vi' ? 'Tự động' : 'Auto' },
+                { key: 'landscape', label: lang === 'vi' ? 'Ngang' : 'Wide' },
+                { key: 'portrait', label: lang === 'vi' ? 'Dọc' : 'Tall' },
+                { key: 'square', label: lang === 'vi' ? 'Vuông' : 'Sq' },
+              ] as { key: ImageOrientation; label: string }[]).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => set({ heroOrientation: opt.key }, true)}
+                  className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold transition-colors ${
+                    f.heroOrientation === opt.key ? 'border-primary bg-primary text-white' : 'border-line bg-white text-meta hover:border-accent'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="flex gap-2">
             <input value={f.cover.startsWith('data:') ? '' : f.cover} onChange={(e) => set({ cover: e.target.value })} className={input + ' flex-1'} placeholder="https://…" />
             <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 text-[12.5px] font-semibold text-primaryDark hover:border-primary"><Upload size={14} />{t(lang, 'upload')}</button>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onCover(e.target.files?.[0])} />
           </div>
-          {f.cover && <img src={f.cover} alt="" className="mt-2.5 h-36 w-full rounded-xl border border-line object-cover" />}
+          {f.cover && (
+            <div className="mt-2.5 relative rounded-xl border border-line bg-beige2 p-2 flex justify-center">
+              <img
+                src={f.cover}
+                alt=""
+                className={`rounded-lg ${
+                  f.heroOrientation === 'portrait'
+                    ? 'max-h-60 w-auto object-contain'
+                    : f.heroOrientation === 'square'
+                      ? 'h-40 w-40 object-cover'
+                      : 'max-h-44 w-full object-contain'
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setCropSource(f.cover)}
+                className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-line bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-primary hover:border-accent"
+              >
+                <Crop size={12} /> {lang === 'vi' ? 'Cắt lại' : 'Re-crop'}
+              </button>
+            </div>
+          )}
         </div>
         <label className="block"><span className={lblCls}>{lang === 'vi' ? 'Tóm tắt ngắn *' : 'Short summary *'}</span>
           <textarea required rows={2} value={f.excerpt} onChange={(e) => set({ excerpt: e.target.value })} className={input} /></label>
@@ -235,6 +287,13 @@ function ArticleContribForm({ input, onDone }: { input: string; onDone: () => vo
           <ImagePlus size={16} /> {lang === 'vi' ? 'Gửi bài chờ duyệt' : 'Submit for review'}
         </button>
       </form>
+      <ImageCropModal
+        source={cropSource}
+        fileName="cover"
+        initialPreset="original"
+        onCancel={() => setCropSource(null)}
+        onConfirm={onCropConfirm}
+      />
     </>
   );
 }

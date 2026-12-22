@@ -220,6 +220,31 @@ function migrateStore(p: StoreData): StoreData {
     p.articles = [...docBySlug.values(), ...updated];
   }
 
+  // Heal known dead (404) Unsplash URLs in cached localStorage / Supabase site_store blobs
+  const DEAD_UNSPLASH_FIX: Record<string, string> = {
+    'photo-1565060169194-19fabf63012c': 'https://images.unsplash.com/photo-1554907984-15263bfd63bd?q=80&w=1400&auto=format&fit=crop',
+    'photo-1481253127861-534498909948': 'https://images.unsplash.com/photo-1554907984-15263bfd63bd?q=80&w=1400&auto=format&fit=crop',
+    'photo-1557672172-298b5152cfdd': 'https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=1400&auto=format&fit=crop',
+  };
+  const repairImgUrl = (url: string): string => {
+    if (!url) return url;
+    for (const [deadId, replacement] of Object.entries(DEAD_UNSPLASH_FIX)) {
+      if (url.includes(deadId)) return replacement;
+    }
+    return url;
+  };
+  p.articles = p.articles.map((a) => {
+    const nextHero = repairImgUrl(a.heroImage);
+    let galleryChanged = false;
+    const nextGallery = (a.gallery || []).map((g) => {
+      const nextSrc = repairImgUrl(g.src);
+      if (nextSrc !== g.src) { galleryChanged = true; return { ...g, src: nextSrc }; }
+      return g;
+    });
+    if (nextHero === a.heroImage && !galleryChanged) return a;
+    return { ...a, heroImage: nextHero, gallery: nextGallery };
+  });
+
   p.version = 6;
   return p;
 }

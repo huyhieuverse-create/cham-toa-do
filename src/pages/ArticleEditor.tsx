@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  AlertCircle, ArrowLeft, ArrowLeftRight, Eye, Film, ImagePlus, Plus, Redo2, Save, Trash2, Undo2, Upload,
+  AlertCircle, ArrowLeft, ArrowLeftRight, Crop, Eye, Film, ImagePlus, Plus, Redo2, Save, Trash2, Undo2, Upload,
 } from 'lucide-react';
-import type { Article, CategoryKey, CostTypeKey, GalleryImage, TimeStatusKey } from '../types';
+import type { Article, CategoryKey, CostTypeKey, GalleryImage, ImageOrientation, TimeStatusKey } from '../types';
 import { useApp } from '../context/AppContext';
 import { t, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
 import { CATEGORIES, COSTS, DISTRICTS, TIMES } from '../components/FilterBar';
 import { Badges } from '../components/Hero';
 import { SafeImage } from '../components/Logo';
-import { fileToCompressedDataUrl } from '../services/contentStore';
+import ImageCropModal, { detectOrientation, type CropResult } from '../components/ImageCropModal';
 import { ACCEPTED_MEDIA_ATTR, formatFileSize, isVideoMedia, uploadMediaFile, validateMediaFile } from '../services/mediaStorage';
 import RichTextBlock from '../components/RichTextBlock';
 import { sectionsToText, textToSections } from '../services/richText';
@@ -80,15 +80,57 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel, savin
   const [dragging, setDragging] = useState(false);
   const [uploadQueue, setUploadQueue] = useState<{ id: string; name: string; progress: number; kind: 'image' | 'video' }[]>([]);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+  const [cropState, setCropState] = useState<{
+    kind: 'cover' | 'gallery-new' | 'gallery-edit';
+    source: File | string;
+    fileName?: string;
+    galleryIndex?: number;
+  } | null>(null);
+  const [galleryCropQueue, setGalleryCropQueue] = useState<{ files: File[]; index: number } | null>(null);
+  const [coverNaturalOrient, setCoverNaturalOrient] = useState<Exclude<ImageOrientation, 'auto'>>('landscape');
 
-  const onCover = async (f: File | undefined) => { if (!f) return; set({ heroImage: await fileToCompressedDataUrl(f) }, true); };
+  const onCover = (f: File | undefined) => {
+    if (!f) return;
+    const check = validateMediaFile(f);
+    if (!check.ok) { setUploadErrors([check.error]); return; }
+    if (check.kind === 'video') { setUploadErrors([lang === 'vi' ? 'Ảnh bìa chỉ hỗ trợ JPG, PNG hoặc WebP.' : 'Cover must be JPG, PNG, or WebP.']); return; }
+    setUploadErrors([]);
+    setCropState({ kind: 'cover', source: f, fileName: f.name });
+  };
+
+  const uploadSingleMedia = async (file: File, kind: 'image' | 'video', orientation?: ImageOrientation): Promise<GalleryImage | null> => {
+    const qid = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setUploadQueue((prev) => [...prev, { id: qid, name: file.name, progress: 0, kind }]);
+    try {
+      const item = await uploadMediaFile(file, (pct) => {
+        setUploadQueue((prev) => prev.map((q) => (q.id === qid ? { ...q, progress: pct } : q)));
+      });
+      return orientation ? { ...item, orientation } : item;
+    } catch (err) {
+      setUploadErrors((prev) => [...prev, err instanceof Error ? err.message : `Lỗi tải file “${file.name}”.`]);
+      return null;
+    } finally {
+      setUploadQueue((prev) => prev.filter((q) => q.id !== qid));
+    }
+  };
+
+  const readImageOrientation = (file: File): Promise<Exclude<ImageOrientation, 'auto'>> =>
+    new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => { URL.revokeObjectURL(url); resolve(detectOrientation(img.naturalWidth, img.naturalHeight)); };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve('landscape'); };
+      img.src = url;
+    });
+
   const handleMediaFiles = async (files: FileList | File[] | null) => {
     if (!files) return;
     const list = Array.from(files).slice(0, 12);
     if (!list.length) return;
     setUploadErrors([]);
     const errors: string[] = [];
-    const uploaded: GalleryImage[] = [];
+    const videos: File[] = [];
+    const images: File[] = [];
 
     for (const file of list) {
       const check = validateMediaFile(file);
@@ -96,25 +138,104 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel, savin
         errors.push(check.error);
         continue;
       }
-      const qid = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setUploadQueue((prev) => [...prev, { id: qid, name: file.name, progress: 0, kind: check.kind }]);
-      try {
-        const item = await uploadMediaFile(file, (pct) => {
-          setUploadQueue((prev) => prev.map((q) => (q.id === qid ? { ...q, progress: pct } : q)));
-        });
-        uploaded.push(item);
-      } catch (err) {
-        errors.push(err instanceof Error ? err.message : `Lỗi tải file “${file.name}”.`);
-      } finally {
-        setUploadQueue((prev) => prev.filter((q) => q.id !== qid));
+      if (check.kind === 'video') videos.push(file);
+      else images.push(file);
+    }
+    if (errors.length > 0) setUploadErrors(errors);
+
+    // Upload videos immediately
+    if (videos.length > 0) {
+      const uploadedVideos: GalleryImage[] = [];
+      for (const v of videos) {
+        const item = await uploadSingleMedia(v, 'video');
+        if (item) uploadedVideos.push(item);
+      }
+      if (uploadedVideos.length > 0) {
+        set({ gallery: [...draftRef.current.gallery, ...uploadedVideos] }, true);
+        showToast(`Đã thêm ${uploadedVideos.length} video vào thư viện`);
       }
     }
 
-    if (uploaded.length > 0) {
-      set({ gallery: [...draft.gallery, ...uploaded] }, true);
-      showToast(`Đã thêm ${uploaded.length} ảnh/video vào thư viện`);
+    // Open interactive ratio & crop modal for images
+    if (images.length > 0) {
+      setGalleryCropQueue({ files: images, index: 0 });
+      setCropState({ kind: 'gallery-new', source: images[0], fileName: images[0].name });
     }
-    if (errors.length > 0) setUploadErrors(errors);
+  };
+
+  const handleCropConfirm = async (res: CropResult) => {
+    const active = cropState;
+    if (!active) return;
+    setCropState(null);
+
+    if (active.kind === 'cover') {
+      let coverUrl = res.dataUrl;
+      try {
+        const uploaded = await uploadMediaFile(res.file);
+        if (uploaded.src) coverUrl = uploaded.src;
+      } catch {
+        // fallback to dataUrl when offline/not signed in
+      }
+      set({ heroImage: coverUrl, heroOrientation: res.orientation }, true);
+      showToast(lang === 'vi' ? 'Đã cập nhật ảnh bìa' : 'Cover image updated');
+      return;
+    }
+
+    if (active.kind === 'gallery-edit' && typeof active.galleryIndex === 'number') {
+      const idx = active.galleryIndex;
+      let nextUrl = res.dataUrl;
+      try {
+        const uploaded = await uploadMediaFile(res.file);
+        if (uploaded.src) nextUrl = uploaded.src;
+      } catch {
+        // fallback to dataUrl
+      }
+      const gal = [...draftRef.current.gallery];
+      if (gal[idx]) {
+        gal[idx] = { ...gal[idx], src: nextUrl, orientation: res.orientation, type: 'image', sizeBytes: res.file.size };
+        set({ gallery: gal }, true);
+        showToast(lang === 'vi' ? 'Đã cắt ảnh thư viện' : 'Gallery photo cropped');
+      }
+      return;
+    }
+
+    // gallery-new
+    const item = await uploadSingleMedia(res.file, 'image', res.orientation);
+    if (item) {
+      set({ gallery: [...draftRef.current.gallery, item] }, true);
+    }
+    const q = galleryCropQueue;
+    if (q && q.index + 1 < q.files.length) {
+      const nextIdx = q.index + 1;
+      setGalleryCropQueue({ ...q, index: nextIdx });
+      setCropState({ kind: 'gallery-new', source: q.files[nextIdx], fileName: q.files[nextIdx].name });
+    } else {
+      setGalleryCropQueue(null);
+      if (item) showToast(lang === 'vi' ? 'Đã thêm ảnh vào thư viện' : 'Added photo to gallery');
+    }
+  };
+
+  const handleCropSkipAll = async () => {
+    const q = galleryCropQueue;
+    setCropState(null);
+    setGalleryCropQueue(null);
+    if (!q) return;
+    const rest = q.files.slice(q.index);
+    const added: GalleryImage[] = [];
+    for (const file of rest) {
+      const orient = await readImageOrientation(file);
+      const item = await uploadSingleMedia(file, 'image', orient);
+      if (item) added.push(item);
+    }
+    if (added.length > 0) {
+      set({ gallery: [...draftRef.current.gallery, ...added] }, true);
+      showToast(lang === 'vi' ? `Đã thêm ${added.length} ảnh giữ nguyên tỷ lệ gốc` : `Added ${added.length} original-ratio photos`);
+    }
+  };
+
+  const handleCropCancel = () => {
+    setCropState(null);
+    setGalleryCropQueue(null);
   };
   const moveGallery = (i: number, dir: -1 | 1) => {
     const g = [...draft.gallery]; const j = i + dir;
@@ -209,22 +330,60 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel, savin
           <section className="rounded-3xl border border-line bg-white p-5 sm:p-6 shadow-card">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className={cardTitle}>{lang === 'vi' ? 'Ảnh bìa' : 'Cover image'}</h3>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-meta">16:9 · JPG/PNG</span>
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label={lang === 'vi' ? 'Kiểu hiển thị ảnh bìa' : 'Cover aspect mode'}>
+                {([
+                  { key: 'auto', label: lang === 'vi' ? 'Tự động' : 'Auto' },
+                  { key: 'landscape', label: lang === 'vi' ? 'Khổ ngang' : 'Landscape' },
+                  { key: 'portrait', label: lang === 'vi' ? 'Khổ dọc' : 'Portrait' },
+                  { key: 'square', label: lang === 'vi' ? 'Vuông' : 'Square' },
+                ] as { key: ImageOrientation; label: string }[]).map((opt) => {
+                  const cur = draft.heroOrientation || 'auto';
+                  const active = cur === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => set({ heroOrientation: opt.key }, true)}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                        active ? 'border-primary bg-primary text-white' : 'border-line bg-beige text-meta hover:border-accent hover:text-primary'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             {draft.heroImage ? (
-              <div className="group relative mt-4 rounded-2xl overflow-hidden border border-line">
-                <SafeImage src={draft.heroImage} alt="" ratioClass="aspect-[16/9]" className="w-full h-full object-cover" />
-                <div className="absolute right-3 top-3 flex gap-2">
-                  <button onClick={() => coverFileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full bg-white/95 border border-line px-3.5 py-2 text-[12px] font-semibold text-primary hover:border-accent"><Upload size={13} /> {lang === 'vi' ? 'Đổi ảnh' : 'Replace'}</button>
-                  <button onClick={() => set({ heroImage: '' }, true)} className="inline-flex items-center gap-1.5 rounded-full bg-white/95 border border-line px-3.5 py-2 text-[12px] font-semibold text-primaryDark hover:border-primaryDark"><Trash2 size={13} /></button>
-                </div>
-              </div>
+              (() => {
+                const eff = (draft.heroOrientation && draft.heroOrientation !== 'auto') ? draft.heroOrientation : coverNaturalOrient;
+                const onDims = ({ width, height }: { width: number; height: number }) => {
+                  const next = detectOrientation(width, height);
+                  setCoverNaturalOrient((prev) => (prev === next ? prev : next));
+                };
+                return (
+                  <div className={`group relative mt-4 rounded-2xl overflow-hidden border border-line ${eff === 'portrait' || eff === 'square' ? 'bg-beige2/70 p-3 flex justify-center' : ''}`}>
+                    {eff === 'portrait' ? (
+                      <SafeImage src={draft.heroImage} alt="" onNaturalLoad={onDims} className="max-h-[420px] w-auto max-w-full rounded-xl object-contain" />
+                    ) : eff === 'square' ? (
+                      <SafeImage src={draft.heroImage} alt="" onNaturalLoad={onDims} ratioClass="aspect-square w-full max-w-[360px] rounded-xl" className="w-full h-full object-cover" />
+                    ) : (
+                      <SafeImage src={draft.heroImage} alt="" onNaturalLoad={onDims} ratioClass="aspect-[16/9]" className="w-full h-full object-cover" />
+                    )}
+                    <div className="absolute right-3 top-3 flex flex-wrap gap-2">
+                      <button type="button" onClick={() => setCropState({ kind: 'cover', source: draft.heroImage, fileName: draft.slug || 'cover' })} className="inline-flex items-center gap-1.5 rounded-full bg-white/95 border border-line px-3.5 py-2 text-[12px] font-semibold text-primary hover:border-accent"><Crop size={13} /> {lang === 'vi' ? 'Cắt ảnh' : 'Crop'}</button>
+                      <button type="button" onClick={() => coverFileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full bg-white/95 border border-line px-3.5 py-2 text-[12px] font-semibold text-primary hover:border-accent"><Upload size={13} /> {lang === 'vi' ? 'Đổi ảnh' : 'Replace'}</button>
+                      <button type="button" onClick={() => set({ heroImage: '' }, true)} className="inline-flex items-center gap-1.5 rounded-full bg-white/95 border border-line px-3.5 py-2 text-[12px] font-semibold text-primaryDark hover:border-primaryDark"><Trash2 size={13} /></button>
+                    </div>
+                  </div>
+                );
+              })()
             ) : (
-              <button onClick={() => coverFileRef.current?.click()} className="mt-4 flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-line bg-beige py-10 text-primary hover:border-accent transition-colors">
-                <ImagePlus size={30} /><span className="text-[13.5px] font-semibold">{lang === 'vi' ? 'Nhấn để tải ảnh bìa từ máy (tự nén)' : 'Click to upload a cover (auto-compressed)'}</span>
+              <button type="button" onClick={() => coverFileRef.current?.click()} className="mt-4 flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-line bg-beige py-10 text-primary hover:border-accent transition-colors">
+                <ImagePlus size={30} /><span className="text-[13.5px] font-semibold">{lang === 'vi' ? 'Nhấn để tải ảnh bìa từ máy (chọn khổ dọc / ngang / tự cắt)' : 'Click to upload cover (portrait / landscape / crop)'}</span>
               </button>
             )}
-            <input ref={coverFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onCover(e.target.files?.[0])} />
+            <input ref={coverFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = ''; }} />
             <label className="mt-3 block"><span className={lbl}>{lang === 'vi' ? '…hoặc dán URL ảnh' : '…or paste an image URL'}</span>
               <input className={inp} value={draft.heroImage.startsWith('data:') ? '' : draft.heroImage} placeholder="https://images.unsplash.com/…" onChange={(e) => set({ heroImage: e.target.value })} /></label>
           </section>
@@ -329,7 +488,12 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel, savin
                           isVid ? (
                             <video src={g.src} controls playsInline preload="metadata" className="w-full aspect-[4/3] object-cover bg-black" />
                           ) : (
-                            <SafeImage src={g.src} alt="" ratioClass="aspect-[4/3]" className="w-full h-full object-cover" />
+                            <SafeImage
+                              src={g.src}
+                              alt=""
+                              ratioClass={g.orientation === 'portrait' ? 'aspect-[3/4]' : g.orientation === 'square' ? 'aspect-square' : 'aspect-[4/3]'}
+                              className="w-full h-full object-cover"
+                            />
                           )
                         ) : (
                           <div className="aspect-[4/3] flex items-center justify-center text-meta text-[12px] px-3 text-center">{lang === 'vi' ? 'Chưa có media, dán URL bên dưới' : 'No media, paste a URL below'}</div>
@@ -343,6 +507,42 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel, savin
                           </span>
                         ) : null}
                       </div>
+                      {!isVid && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1">
+                          {([
+                            { key: 'landscape', label: lang === 'vi' ? 'Ngang' : 'Wide' },
+                            { key: 'portrait', label: lang === 'vi' ? 'Dọc' : 'Tall' },
+                            { key: 'square', label: lang === 'vi' ? 'Vuông' : 'Sq' },
+                          ] as { key: ImageOrientation; label: string }[]).map((opt) => {
+                            const active = (g.orientation || 'landscape') === opt.key;
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => {
+                                  const gal = [...draft.gallery];
+                                  gal[gi] = { ...gal[gi], orientation: opt.key };
+                                  set({ gallery: gal }, true);
+                                }}
+                                className={`rounded-md border px-2 py-1 text-[10.5px] font-bold transition-colors ${
+                                  active ? 'border-primary bg-primary text-white' : 'border-line bg-white text-meta hover:border-accent hover:text-primary'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                          {g.src && (
+                            <button
+                              type="button"
+                              onClick={() => setCropState({ kind: 'gallery-edit', source: g.src, fileName: `gallery-${gi + 1}`, galleryIndex: gi })}
+                              className="ml-auto inline-flex items-center gap-1 rounded-md border border-line bg-white px-2 py-1 text-[10.5px] font-bold text-primary hover:border-accent"
+                            >
+                              <Crop size={11} /> {lang === 'vi' ? 'Cắt' : 'Crop'}
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <input className={inp + ' mt-2 !py-2 !text-[12.5px]'} value={g.src.startsWith('data:') ? '' : g.src} placeholder={lang === 'vi' ? 'URL ảnh hoặc video (.mp4 / .webm)' : 'Image or video URL (.mp4 / .webm)'}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -449,6 +649,15 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel, savin
           <p className="text-center text-[11.5px] text-meta">{lang === 'vi' ? 'Bài mới cần lưu trước khi xem trước có nội dung.' : 'Save a new article before previewing its content.'}</p>
         </div>
       </div>
+      <ImageCropModal
+        source={cropState?.source || null}
+        fileName={cropState?.fileName}
+        initialPreset="original"
+        queueInfo={cropState?.kind === 'gallery-new' && galleryCropQueue ? { current: galleryCropQueue.index + 1, total: galleryCropQueue.files.length } : undefined}
+        onSkipAll={cropState?.kind === 'gallery-new' && galleryCropQueue && galleryCropQueue.files.length > 1 ? handleCropSkipAll : undefined}
+        onCancel={handleCropCancel}
+        onConfirm={handleCropConfirm}
+      />
     </motion.div>
   );
 }
