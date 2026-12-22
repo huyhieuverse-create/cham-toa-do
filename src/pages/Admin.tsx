@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import { t, loc, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
 import type { Article, CategoryKey, CommunityReview, PhotoEssay, FanPost } from '../types';
 import { CATEGORIES, DISTRICTS, COSTS, TIMES } from '../components/FilterBar';
-import { deleteArticle, deleteCommunityReview, deleteEssay, deleteFanPost, exportJSON, fetchAdminQueueData, fetchCloudFbDrafts, fileToCompressedDataUrl, flushCloudPush, getMergedContributions, getSubmissions, hasLoadedCloudContributions, importJSON, replaceStore, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFbSyncSettings, setFeatured, setSettings, subscribeContribs, updateContributionArticle, upsertArticle, upsertCommunityReview, upsertEssay, upsertFanPost } from '../services/contentStore';
+import { deleteArticle, deleteCommunityReview, deleteEssay, deleteFanPost, exportJSON, fetchAdminQueueData, fetchCloudFbDrafts, fileToCompressedDataUrl, flushCloudPush, getMergedContributions, getSubmissions, getSyncState, hasLoadedCloudContributions, importJSON, replaceStore, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFbSyncSettings, setFeatured, setSettings, subscribeContribs, subscribeSync, updateContributionArticle, upsertArticle, upsertCommunityReview, upsertEssay, upsertFanPost, type CloudSyncState } from '../services/contentStore';
 import type { Contribution } from '../services/contentStore';
 import { FB_PAGE_ID, FB_PAGE_URL, getWebhookEndpointUrl, triggerFacebookSync, type FbDraftRow } from '../services/fbSync';
 import { updateSubmissionStatus } from '../services/supabase';
@@ -57,6 +57,17 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
   };
   const [queueLoading, setQueueLoading] = useState(false);
   const [savingArticle, setSavingArticle] = useState(false);
+  const [syncState, setSyncState] = useState<CloudSyncState>(() => getSyncState());
+  useEffect(() => subscribeSync(() => setSyncState(getSyncState())), []);
+  const syncOrWarn = async (okMsg: string) => {
+    const ok = await flushCloudPush();
+    if (!ok && cloud) {
+      showToast(lang === 'vi' ? 'Chưa lưu được lên cloud (kiểm tra đăng nhập / mạng) — bấm “Lỗi lưu cloud” ở góc trên để thử lại!' : 'Cloud sync failed — click Retry');
+      return false;
+    }
+    showToast(okMsg);
+    return true;
+  };
   const [editingContribId, setEditingContribId] = useState<string | null>(null);
   const [queueCat, setQueueCat] = useState<'' | CategoryKey>('');
   const [queueSearch, setQueueSearch] = useState('');
@@ -159,7 +170,10 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
   const approveFbDraft = async (row: FbDraftRow) => {
     const pid = row.post.facebookPostId;
     const dup = pid && store.fanPosts.some((fp) => fp.facebookPostId === pid || fp.id === row.id);
-    if (!dup) upsertFanPost(row.post);
+    if (!dup) {
+      upsertFanPost(row.post);
+      await flushCloudPush();
+    }
     if (cloud) await updateSubmissionStatus(row.id, 'approved').catch(() => {});
     setFbDrafts((prev) => prev.map((x) => (x.id === row.id ? { ...x, status: 'approved' } : x)));
     showToast(dup ? 'Bài viết đã tồn tại (bỏ qua trùng lặp)' : 'Đã duyệt & đăng lên Fanpage Feed');
@@ -248,12 +262,13 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
   };
   const onCoverFile = async (f: File | undefined) => { if (!f || !draft) return; const url = await fileToCompressedDataUrl(f); setDraft({ ...draft, heroImage: url }); };
   const onFanFile = async (f: File | undefined) => { if (!f || !fanDraft) return; const url = await fileToCompressedDataUrl(f); setFanDraft({ ...fanDraft, image: url }); };
-  const moveFan = (i: number, dir: -1 | 1) => {
+  const moveFan = async (i: number, dir: -1 | 1) => {
     const prevPosts = [...store.fanPosts];
     const posts = [...store.fanPosts]; const j = i + dir; if (j < 0 || j >= posts.length) return;
     [posts[i], posts[j]] = [posts[j], posts[i]];
-    pushAdminUndo('sắp xếp Fanpage Feed', () => saveFanPosts(prevPosts));
+    pushAdminUndo('sắp xếp Fanpage Feed', async () => { saveFanPosts(prevPosts); await flushCloudPush(); });
     saveFanPosts(posts);
+    await syncOrWarn(lang === 'vi' ? 'Đã đổi thứ tự Fanpage Feed' : 'Reordered');
   };
   const onGalleryFiles = async (files: FileList | null) => {
     if (!files || !draft) return;
@@ -268,7 +283,8 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
   const doImport = async (f: File | undefined) => {
     if (!f) return;
     const ok = importJSON(await f.text());
-    showToast(ok ? t(lang, 'imported') : (lang === 'vi' ? 'File JSON không hợp lệ' : 'Invalid JSON file'));
+    if (!ok) { showToast(lang === 'vi' ? 'File JSON không hợp lệ' : 'Invalid JSON file'); return; }
+    await syncOrWarn(t(lang, 'imported'));
   };
 
   const tabBtn = (k: typeof tab, label: string) => (
@@ -311,6 +327,22 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
             <button onClick={() => setLang('vi')} className={`px-2.5 py-1 rounded-full ${lang === 'vi' ? 'bg-primary text-white' : 'text-meta'}`}>VI</button>
             <button onClick={() => setLang('en')} className={`px-2.5 py-1 rounded-full ${lang === 'en' ? 'bg-primary text-white' : 'text-meta'}`}>EN</button>
           </div>
+          {cloud && syncState === 'saving' && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sage/70 bg-beige px-3 py-1.5 text-[12px] font-semibold text-primaryDark">
+              <RefreshCw size={13} className="animate-spin text-primary" /> {lang === 'vi' ? 'Đang lưu cloud…' : 'Saving…'}
+            </span>
+          )}
+          {cloud && syncState === 'saved' && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-sage/70 bg-[#CCFBF1] px-3 py-1.5 text-[12px] font-semibold text-[#0F766E]">
+              <Check size={13} /> {lang === 'vi' ? 'Đã lưu cloud' : 'Saved'}
+            </span>
+          )}
+          {cloud && syncState === 'error' && (
+            <button type="button" onClick={() => void syncOrWarn(lang === 'vi' ? 'Đã đồng bộ lại lên cloud' : 'Synced to cloud')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-1.5 text-[12px] font-semibold text-[#991B1B] hover:bg-[#FEE2E2]">
+              <RefreshCw size={13} /> {lang === 'vi' ? 'Lỗi lưu cloud — Thử lại' : 'Sync failed — Retry'}
+            </button>
+          )}
           {adminUndoStack.length > 0 && !draft && (
             <button type="button" onClick={runAdminUndo}
               title={`${lang === 'vi' ? 'Hoàn tác' : 'Undo'}: ${adminUndoStack[0].label} (Ctrl+Z)`}
@@ -383,13 +415,12 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                 </div>
                 <div className="flex gap-2 shrink-0">
                   <button onClick={() => { setEditingContribId(null); setDraft(JSON.parse(JSON.stringify(a))); }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">{t(lang, 'edit')}</button>
-                  <button onClick={() => {
+                  <button onClick={async () => {
                     if (!window.confirm(t(lang, 'confirmDel'))) return;
                     const backup = JSON.parse(JSON.stringify(a));
                     deleteArticle(a.id);
-                    void flushCloudPush();
-                    pushAdminUndo(`xoá bài “${a.title.vi}”`, () => { upsertArticle(backup); void flushCloudPush(); });
-                    showToast(lang === 'vi' ? 'Đã xoá (Ctrl+Z để hoàn tác)' : 'Deleted');
+                    pushAdminUndo(`xoá bài “${a.title.vi}”`, async () => { upsertArticle(backup); await flushCloudPush(); });
+                    await syncOrWarn(lang === 'vi' ? 'Đã xoá & lưu cloud (Ctrl+Z để hoàn tác)' : 'Deleted');
                   }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
                 </div>
               </div>
@@ -418,12 +449,12 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                 <div className="flex-1 min-w-0"><p className="font-serif text-[16.5px] font-bold truncate">{loc(lang, e.title)}</p><p className="text-[12px] text-meta">{e.location} · {e.gallery.length} {lang === 'vi' ? 'ảnh' : 'photos'} · /bo-anh</p></div>
                 <div className="flex gap-2 shrink-0">
                   <button onClick={() => setEssayDraft(JSON.parse(JSON.stringify(e)))} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">{t(lang, 'edit')}</button>
-                  <button onClick={() => {
+                  <button onClick={async () => {
                     if (!window.confirm(t(lang, 'confirmDel'))) return;
                     const backup = JSON.parse(JSON.stringify(e));
                     deleteEssay(e.id);
-                    pushAdminUndo(`xoá bộ ảnh “${e.title.vi}”`, () => upsertEssay(backup));
-                    showToast(lang === 'vi' ? 'Đã xoá (Ctrl+Z để hoàn tác)' : 'Deleted');
+                    pushAdminUndo(`xoá bộ ảnh “${e.title.vi}”`, async () => { upsertEssay(backup); await flushCloudPush(); });
+                    await syncOrWarn(lang === 'vi' ? 'Đã xoá & lưu cloud (Ctrl+Z để hoàn tác)' : 'Deleted');
                   }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
                 </div>
               </div>
@@ -438,7 +469,7 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
             <h2 className="font-serif text-[22px] font-bold text-primary">{t(lang, 'edit')}</h2>
             <div className="flex gap-2">
               <button onClick={() => setEssayDraft(null)} className="rounded-full border border-line px-5 py-2.5 text-[13px] font-semibold text-meta">{t(lang, 'cancel')}</button>
-              <button onClick={() => { if (!essayDraft.title.vi.trim()) { showToast('Nhập tiêu đề'); return; } upsertEssay({ ...essayDraft, slug: essayDraft.slug || slugify(essayDraft.title.vi) }); setEssayDraft(null); showToast(lang === 'vi' ? 'Đã lưu bộ ảnh' : 'Saved'); }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-2.5 text-[13px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
+              <button onClick={async () => { if (!essayDraft.title.vi.trim()) { showToast('Nhập tiêu đề'); return; } upsertEssay({ ...essayDraft, slug: essayDraft.slug || slugify(essayDraft.title.vi) }); setEssayDraft(null); await syncOrWarn(lang === 'vi' ? 'Đã lưu bộ ảnh lên cloud' : 'Saved'); }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-2.5 text-[13px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
             </div>
           </div>
           <div className="mt-5 grid md:grid-cols-2 gap-4">
@@ -473,12 +504,12 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                   <button title="Lên" onClick={() => moveFan(i, -1)} className="p-2 rounded-lg border border-line text-primary hover:border-accent"><ArrowUp size={14} /></button>
                   <button title="Xuống" onClick={() => moveFan(i, 1)} className="p-2 rounded-lg border border-line text-primary hover:border-accent"><ArrowDown size={14} /></button>
                   <button onClick={() => setFanDraft(JSON.parse(JSON.stringify(p)))} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">{t(lang, 'edit')}</button>
-                  <button onClick={() => {
+                  <button onClick={async () => {
                     if (!window.confirm(t(lang, 'confirmDel'))) return;
                     const backup = JSON.parse(JSON.stringify(p));
                     deleteFanPost(p.id);
-                    pushAdminUndo('xoá bài Fanpage', () => upsertFanPost(backup));
-                    showToast(lang === 'vi' ? 'Đã xoá (Ctrl+Z để hoàn tác)' : 'Deleted');
+                    pushAdminUndo('xoá bài Fanpage', async () => { upsertFanPost(backup); await flushCloudPush(); });
+                    await syncOrWarn(lang === 'vi' ? 'Đã xoá & lưu cloud (Ctrl+Z để hoàn tác)' : 'Deleted');
                   }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
                 </div>
               </div>
@@ -493,7 +524,7 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
             <h2 className="font-serif text-[22px] font-bold text-primary">{t(lang, 'edit')}</h2>
             <div className="flex gap-2">
               <button onClick={() => setFanDraft(null)} className="rounded-full border border-line px-5 py-2.5 text-[13px] font-semibold text-meta">{t(lang, 'cancel')}</button>
-              <button onClick={() => { if (!fanDraft.caption.vi.trim()) { showToast('Nhập chú thích (VI)'); return; } if (!fanDraft.image) { showToast(lang === 'vi' ? 'Thêm URL ảnh hoặc tải ảnh lên' : 'Add an image URL or upload'); return; } upsertFanPost(fanDraft); setFanDraft(null); showToast(lang === 'vi' ? 'Đã lưu bài Fanpage' : 'Saved'); }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-2.5 text-[13px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
+              <button onClick={async () => { if (!fanDraft.caption.vi.trim()) { showToast('Nhập chú thích (VI)'); return; } if (!fanDraft.image) { showToast(lang === 'vi' ? 'Thêm URL ảnh hoặc tải ảnh lên' : 'Add an image URL or upload'); return; } upsertFanPost(fanDraft); setFanDraft(null); await syncOrWarn(lang === 'vi' ? 'Đã lưu bài Fanpage lên cloud' : 'Saved'); }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-2.5 text-[13px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
             </div>
           </div>
           <div className="mt-5 grid sm:grid-cols-2 gap-4">
@@ -666,12 +697,11 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
               <h2 className="font-serif text-[22px] font-bold text-primary">{lang === 'vi' ? 'Chữ hiển thị trên trang chủ' : 'Homepage wording'}</h2>
               <p className="mt-1 text-[13px] text-meta">{lang === 'vi' ? 'Sửa xong nhấn Lưu — trang chủ cập nhật ngay. Để trống một ngôn ngữ sẽ dùng chữ mặc định.' : 'Edit then Save — the homepage updates instantly. Blank fields fall back to defaults.'}</p>
             </div>
-            <button onClick={() => {
+            <button onClick={async () => {
               const prevSettings = JSON.parse(JSON.stringify(store.settings));
               setSettings(settingsDraft);
-              void flushCloudPush();
-              pushAdminUndo('lưu cài đặt trang chủ', () => { setSettings(prevSettings); setSettingsDraft(prevSettings); void flushCloudPush(); });
-              showToast(lang === 'vi' ? 'Đã lưu cài đặt trang chủ' : 'Homepage settings saved');
+              pushAdminUndo('lưu cài đặt trang chủ', async () => { setSettings(prevSettings); setSettingsDraft(prevSettings); await flushCloudPush(); });
+              await syncOrWarn(lang === 'vi' ? 'Đã lưu cài đặt trang chủ lên cloud' : 'Homepage settings saved');
             }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
           </div>
           <div className="mt-5 grid md:grid-cols-2 gap-4">
@@ -699,7 +729,7 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
 
           <div className="mt-7 rounded-2xl border border-line bg-beige p-4">
             <p className="font-serif text-[17px] font-bold text-primary">{lang === 'vi' ? 'Bài viết nổi bật ở Hero (tiêu đề lớn bên trái)' : 'Hero featured story (large left headline)'}</p>
-            <select className={inp + ' mt-3 max-w-xl'} value={store.articles.find((x) => x.featured)?.id || ''} onChange={(e) => { setFeatured(e.target.value); showToast(lang === 'vi' ? 'Đã đổi bài nổi bật Hero' : 'Hero featured updated'); }}>
+            <select className={inp + ' mt-3 max-w-xl'} value={store.articles.find((x) => x.featured)?.id || ''} onChange={async (e) => { setFeatured(e.target.value); await syncOrWarn(lang === 'vi' ? 'Đã đổi bài nổi bật Hero' : 'Hero featured updated'); }}>
               {store.articles.map((x) => <option key={x.id} value={x.id}>{loc(lang, x.title)}</option>)}
             </select>
             <p className="mt-4 font-serif text-[17px] font-bold text-primary">{t(lang, 'weekTitle')} <span className="font-sans text-[12px] font-semibold text-meta">({settingsDraft.weekIds.length}/3 · {lang === 'vi' ? 'để trống = tự chọn theo lượt xem' : 'empty = auto-pick by views'})</span></p>
@@ -827,18 +857,18 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                               const toPublish = slugTaken ? { ...a, slug: a.slug + '-' + a.id.slice(-4) } : a;
                               const existed = store.articles.find((x) => x.id === toPublish.id);
                               upsertArticle({ ...toPublish, featured: false });
-                              void flushCloudPush();
+                              const cloudOk = await flushCloudPush();
                               const ok = await setContributionStatus(c.id, 'approved');
                               pushAdminUndo(`duyệt “${a.title.vi}”`, async () => {
                                 if (existed) upsertArticle(JSON.parse(JSON.stringify(existed)));
                                 else deleteArticle(toPublish.id);
-                                void flushCloudPush();
+                                await flushCloudPush();
                                 await setContributionStatus(c.id, 'pending');
                               });
-                              if (!ok && cloud) {
-                                showToast(lang === 'vi' ? 'Đã đăng bài, nhưng cập nhật trạng thái hàng chờ cloud thất bại — thử bấm Tải lại' : 'Published, but cloud queue status update failed');
+                              if ((!cloudOk || !ok) && cloud) {
+                                showToast(lang === 'vi' ? 'Chưa đồng bộ xong lên cloud — kiểm tra đăng nhập / bấm “Lỗi lưu cloud” để thử lại!' : 'Cloud sync failed');
                               } else {
-                                showToast(lang === 'vi' ? 'Đã duyệt và đăng bài (Ctrl+Z để hoàn tác)' : 'Approved and published');
+                                showToast(lang === 'vi' ? 'Đã duyệt, đăng bài & lưu cloud (Ctrl+Z để hoàn tác)' : 'Approved and published');
                               }
                             }} className="rounded-full bg-primary text-white px-4 py-2 text-[12.5px] font-semibold hover:bg-primaryDark">{lang === 'vi' ? 'Duyệt & đăng bài' : 'Approve & publish'}</button>
                             <button onClick={async () => {
@@ -891,9 +921,10 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                     <div className="mt-2.5 flex gap-2">
                       <button type="button" onClick={async () => {
                         upsertCommunityReview(r.review);
+                        const cloudOk = await flushCloudPush();
                         if (cloud) await updateSubmissionStatus(r.id, 'approved').catch(() => {});
                         setCloudReviews((prev) => prev.map((x) => (x.id === r.id ? { ...x, status: 'approved' } : x)));
-                        showToast('Đã duyệt & hiển thị đánh giá');
+                        showToast(!cloudOk && cloud ? 'Đã hiển thị tạm tại máy, chưa lưu được lên cloud' : 'Đã duyệt & lưu đánh giá lên cloud');
                       }} className="rounded-full bg-primaryAccessible text-white px-4 py-1.5 text-[12px] font-semibold hover:bg-primaryDark">Duyệt & đăng</button>
                       <button type="button" onClick={async () => {
                         if (cloud) await updateSubmissionStatus(r.id, 'rejected').catch(() => {});
@@ -913,12 +944,12 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                   <div className="min-w-0 flex-1">
                     <b>{rev.reviewerName}</b> <span className="text-amber-600 font-semibold">{rev.rating}/5 ★</span> <span className="text-meta">· {rev.placeName} · {rev.title}</span>
                   </div>
-                  <button type="button" onClick={() => {
+                  <button type="button" onClick={async () => {
                     if (!window.confirm(t(lang, 'confirmDel'))) return;
                     const backup = JSON.parse(JSON.stringify(rev));
                     deleteCommunityReview(rev.id);
-                    pushAdminUndo('xoá đánh giá', () => upsertCommunityReview(backup));
-                    showToast('Đã xoá đánh giá (Ctrl+Z để hoàn tác)');
+                    pushAdminUndo('xoá đánh giá', async () => { upsertCommunityReview(backup); await flushCloudPush(); });
+                    await syncOrWarn('Đã xoá đánh giá & lưu cloud (Ctrl+Z để hoàn tác)');
                   }} className="shrink-0 text-[12px] font-semibold text-[#991B1B] hover:underline">
                     {t(lang, 'del')}
                   </button>
@@ -950,12 +981,11 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
           <label className="mt-5 block"><span className={lbl}>{lang === 'vi' ? 'Nội dung (VI)' : 'Message (VI)'}</span><textarea rows={3} className={inp} value={ann.textVi} onChange={(e) => setAnn({ ...ann, textVi: e.target.value })} /></label>
           <label className="mt-4 block"><span className={lbl}>{lang === 'vi' ? 'Nội dung (EN)' : 'Message (EN)'}</span><textarea rows={3} className={inp} value={ann.textEn} onChange={(e) => setAnn({ ...ann, textEn: e.target.value })} /></label>
           <label className="mt-4 block"><span className={lbl}>URL đích</span><input className={inp} value={ann.url} onChange={(e) => setAnn({ ...ann, url: e.target.value })} placeholder="#dia-diem hoặc https://…" /></label>
-          <button onClick={() => {
+          <button onClick={async () => {
             const prevAnn = { ...store.announcement };
             setAnnouncement(ann);
-            void flushCloudPush();
-            pushAdminUndo('lưu thanh thông báo', () => { setAnnouncement(prevAnn); setAnn(prevAnn); void flushCloudPush(); });
-            showToast(lang === 'vi' ? 'Đã cập nhật thanh thông báo' : 'Announcement updated');
+            pushAdminUndo('lưu thanh thông báo', async () => { setAnnouncement(prevAnn); setAnn(prevAnn); await flushCloudPush(); });
+            await syncOrWarn(lang === 'vi' ? 'Đã cập nhật thanh thông báo lên cloud' : 'Announcement updated');
           }} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
           {ann.enabled && ann.textVi && (
             <div className="mt-5 rounded-xl bg-primary text-beige text-center text-[13px] px-4 py-2.5">{lang === 'vi' ? ann.textVi : ann.textEn}</div>
@@ -973,7 +1003,7 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
               <button onClick={downloadExport} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-5 py-2.5 text-[13px] font-semibold hover:bg-accent"><Download size={15} /> {t(lang, 'exportJson')}</button>
               <button onClick={() => importRef.current?.click()} className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-5 py-2.5 text-[13px] font-semibold text-primary hover:border-accent"><Upload size={15} /> {t(lang, 'importJson')}</button>
               <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => doImport(e.target.files?.[0])} />
-              <button onClick={() => { if (window.confirm(lang === 'vi' ? 'Khôi phục toàn bộ dữ liệu mẫu? Nội dung đã sửa sẽ mất.' : 'Restore all seed data? Your edits will be lost.')) { resetToSeed(); showToast(t(lang, 'resetDone')); } }}
+              <button onClick={async () => { if (window.confirm(lang === 'vi' ? 'Khôi phục toàn bộ dữ liệu mẫu? Nội dung đã sửa sẽ mất.' : 'Restore all seed data? Your edits will be lost.')) { resetToSeed(); await syncOrWarn(t(lang, 'resetDone')); } }}
                 className="inline-flex items-center gap-2 rounded-full border border-sage/70 bg-white px-5 py-2.5 text-[13px] font-semibold text-primaryDark hover:border-primaryDark"><RotateCcw size={15} /> {t(lang, 'resetSeed')}</button>
             </div>
             <p className="mt-4 text-[12px] text-meta tabular">{store.articles.length} {t(lang, 'totalArticles')} · {store.photoEssays.length} {t(lang, 'essays')} · {store.fanPosts.length} fanpage posts</p>

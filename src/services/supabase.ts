@@ -48,13 +48,13 @@ async function refreshSession(s: SupaSession): Promise<SupaSession | null> {
     return next;
   } catch { return null; }
 }
-/** current valid access token (refreshes if needed), or null when signed out */
-export async function getAccessToken(): Promise<string | null> {
+/** current valid access token (refreshes if needed or forced), or null when signed out */
+export async function getAccessToken(forceRefresh = false): Promise<string | null> {
   const s = getSession();
   if (!s?.access_token) return null;
-  if (tokenExpired(s)) {
+  if (forceRefresh || tokenExpired(s)) {
     const next = await refreshSession(s);
-    return next?.access_token ?? null;
+    return next?.access_token ?? (forceRefresh ? null : s.access_token);
   }
   return s.access_token;
 }
@@ -86,21 +86,31 @@ function restHeaders(cfg: SupaConfig, token?: string | null) {
 
 export async function fetchStoreRow(): Promise<any | null> {
   const cfg = supaConfig(); if (!cfg) return null;
-  const r = await fetch(`${cfg.url}/rest/v1/site_store?id=eq.1&select=data,updated_at`, { headers: restHeaders(cfg) });
+  const r = await fetch(`${cfg.url}/rest/v1/site_store?id=eq.1&select=data,updated_at`, {
+    headers: restHeaders(cfg),
+    cache: 'no-store',
+  });
   if (!r.ok) return null;
   const rows = await r.json().catch(() => []);
   return Array.isArray(rows) && rows[0]?.data ? rows[0].data : null;
 }
 export async function pushStoreRow(data: any): Promise<boolean> {
   const cfg = supaConfig(); if (!cfg) return false;
-  const token = await getAccessToken();
+  let token = await getAccessToken();
   if (!token) return false; // writes require an authenticated admin (RLS)
+  const payload = JSON.stringify({ id: 1, data, updated_at: new Date().toISOString() });
+  const send = (tok: string) => fetch(`${cfg.url}/rest/v1/site_store?on_conflict=id`, {
+    method: 'POST',
+    headers: { ...restHeaders(cfg, tok), Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: payload,
+    cache: 'no-store',
+  });
   try {
-    const r = await fetch(`${cfg.url}/rest/v1/site_store?on_conflict=id`, {
-      method: 'POST',
-      headers: { ...restHeaders(cfg, token), Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({ id: 1, data, updated_at: new Date().toISOString() }),
-    });
+    let r = await send(token);
+    if (r.status === 401) {
+      const refreshed = await getAccessToken(true);
+      if (refreshed) r = await send(refreshed);
+    }
     return r.ok;
   } catch { return false; }
 }
@@ -127,15 +137,23 @@ export async function fetchSubmissions(opts?: FetchSubmissionsOpts): Promise<Clo
   const cfg = supaConfig(); if (!cfg) return [];
   const token = await getAccessToken();
   if (!token) return [];
+  const params = new URLSearchParams();
+  params.set('select', 'id,kind,status,payload,created_at');
+  params.set('order', 'created_at.desc');
+  params.set('limit', String(opts?.limit ?? 150));
+  if (opts?.kinds?.length === 1) params.set('kind', `eq.${opts.kinds[0]}`);
+  else if (opts?.kinds && opts.kinds.length > 1) params.set('kind', `in.(${opts.kinds.join(',')})`);
+  if (opts?.status) params.set('status', `eq.${opts.status}`);
+  const send = (tok: string) => fetch(`${cfg.url}/rest/v1/submissions?${params.toString()}`, {
+    headers: restHeaders(cfg, tok),
+    cache: 'no-store',
+  });
   try {
-    const params = new URLSearchParams();
-    params.set('select', 'id,kind,status,payload,created_at');
-    params.set('order', 'created_at.desc');
-    params.set('limit', String(opts?.limit ?? 150));
-    if (opts?.kinds?.length === 1) params.set('kind', `eq.${opts.kinds[0]}`);
-    else if (opts?.kinds && opts.kinds.length > 1) params.set('kind', `in.(${opts.kinds.join(',')})`);
-    if (opts?.status) params.set('status', `eq.${opts.status}`);
-    const r = await fetch(`${cfg.url}/rest/v1/submissions?${params.toString()}`, { headers: restHeaders(cfg, token) });
+    let r = await send(token);
+    if (r.status === 401) {
+      const refreshed = await getAccessToken(true);
+      if (refreshed) r = await send(refreshed);
+    }
     if (!r.ok) return [];
     const j = await r.json();
     return Array.isArray(j) ? j : [];
@@ -145,12 +163,18 @@ export async function updateSubmissionStatus(id: string, status: string): Promis
   const cfg = supaConfig(); if (!cfg) return false;
   const token = await getAccessToken();
   if (!token) return false;
+  const send = (tok: string) => fetch(`${cfg.url}/rest/v1/submissions?id=eq.${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { ...restHeaders(cfg, tok), Prefer: 'return=minimal' },
+    body: JSON.stringify({ status }),
+    cache: 'no-store',
+  });
   try {
-    const r = await fetch(`${cfg.url}/rest/v1/submissions?id=eq.${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: { ...restHeaders(cfg, token), Prefer: 'return=minimal' },
-      body: JSON.stringify({ status }),
-    });
+    let r = await send(token);
+    if (r.status === 401) {
+      const refreshed = await getAccessToken(true);
+      if (refreshed) r = await send(refreshed);
+    }
     return r.ok;
   } catch { return false; }
 }

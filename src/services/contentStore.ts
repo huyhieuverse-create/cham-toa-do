@@ -224,21 +224,73 @@ function save(pushCloud = true) {
   listeners.forEach((l) => l());
   if (pushCloud && cloudEnabled()) scheduleCloudPush();
 }
-let pushTimer: number | undefined;
-function scheduleCloudPush() {
-  window.clearTimeout(pushTimer);
-  pushTimer = window.setTimeout(() => { if (cache) pushStoreRow(cache).catch(() => { /* offline/RLS */ }); }, 700);
+export type CloudSyncState = 'idle' | 'saving' | 'saved' | 'error';
+let syncState: CloudSyncState = 'idle';
+const syncListeners = new Set<Listener>();
+function setSyncState(next: CloudSyncState) {
+  syncState = next;
+  syncListeners.forEach((l) => l());
 }
-/** Immediately flush pending changes to Supabase (no debounce wait). */
+export function getSyncState(): CloudSyncState { return syncState; }
+export function subscribeSync(l: Listener) { syncListeners.add(l); return () => { syncListeners.delete(l); }; }
+
+let pushTimer: number | undefined;
+let pushInFlight: Promise<boolean> | null = null;
+let pushDirty = false;
+let unloadBound = false;
+
+export function isCloudPushInFlight(): boolean {
+  return !!pushInFlight || pushDirty || pushTimer !== undefined;
+}
+function ensureUnloadGuard() {
+  if (unloadBound || typeof window === 'undefined') return;
+  unloadBound = true;
+  window.addEventListener('beforeunload', (e) => {
+    if (pushInFlight || pushDirty) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+}
+
+function scheduleCloudPush() {
+  ensureUnloadGuard();
+  pushDirty = true;
+  setSyncState('saving');
+  window.clearTimeout(pushTimer);
+  pushTimer = window.setTimeout(() => {
+    pushTimer = undefined;
+    void flushCloudPush();
+  }, 700);
+}
+/** Serialized, immediate flush to Supabase (zero debounce wait, prevents out-of-order overwrites). */
 export async function flushCloudPush(): Promise<boolean> {
+  ensureUnloadGuard();
   window.clearTimeout(pushTimer);
   pushTimer = undefined;
   if (!cloudEnabled()) return true;
-  try {
-    return await pushStoreRow(load());
-  } catch {
-    return false;
+  pushDirty = true;
+  if (pushInFlight) {
+    return pushInFlight;
   }
+  pushInFlight = (async () => {
+    let lastOk = true;
+    setSyncState('saving');
+    while (pushDirty) {
+      pushDirty = false;
+      const snapshot = load();
+      try {
+        lastOk = await pushStoreRow(snapshot);
+      } catch {
+        lastOk = false;
+      }
+      if (!lastOk) break;
+    }
+    setSyncState(lastOk ? 'saved' : 'error');
+    pushInFlight = null;
+    return lastOk;
+  })();
+  return pushInFlight;
 }
 /** Reload in-memory cache from localStorage (used for cross-tab storage events). */
 export function syncFromLocalStorage(): void {
@@ -259,9 +311,10 @@ export function replaceStore(data: StoreData) {
 }
 /** Cloud boot: pull the shared store if configured; seed it once an admin is signed in. */
 export async function initCloud(): Promise<void> {
-  if (!cloudEnabled()) return;
+  if (!cloudEnabled() || isCloudPushInFlight()) return;
   try {
     const remote = await fetchStoreRow();
+    if (isCloudPushInFlight()) return; // never clobber a local edit/delete started during fetch
     if (remote) { replaceStore(remote); return; }
     const token = await getAccessToken();
     if (token) await pushStoreRow(load());
