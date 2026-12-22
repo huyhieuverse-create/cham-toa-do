@@ -452,6 +452,10 @@ export default function RichTextBlock({ value, onChange, placeholder, rows = 14 
             if (compositionRef.current) return;
             emitChange(true);
           }}
+          onBlur={() => {
+            compositionRef.current = false;
+            emitChange(true);
+          }}
           onPaste={handlePaste}
           onClick={handleEditorClick}
           onKeyDown={handleKeyDown}

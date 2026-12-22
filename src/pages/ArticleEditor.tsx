@@ -20,11 +20,12 @@ const lbl = "mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-pr
 type LField = 'vi' | 'en';
 
 /* ---------------- CMS-style full-page article editor ---------------- */
-export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
+export default function ArticleEditor({ draft, onChange, onSave, onCancel, saving = false }: {
   draft: Article;
   onChange: (a: Article) => void;
   onSave: () => void;
   onCancel: () => void;
+  saving?: boolean;
 }) {
   const { lang, showToast } = useApp();
   const coverFileRef = useRef<HTMLInputElement>(null);
@@ -135,7 +136,8 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
   };
 
   const cardTitle = "font-serif text-[19px] font-bold text-primary";
-  const saveBtn = "inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent transition-colors shadow-card";
+  const saveBtn = "inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent transition-colors shadow-card disabled:opacity-60 disabled:cursor-wait";
+  const previewHref = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/bai-viet/${draft.slug}`;
 
   return (
     <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
@@ -162,11 +164,13 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
             <Redo2 size={14} />
           </button>
         </div>
-        <a href={`/bai-viet/${draft.slug}`} target="_blank" rel="noreferrer"
+        <a href={previewHref} target="_blank" rel="noreferrer"
           className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primary hover:border-accent">
           <Eye size={14} /> {lang === 'vi' ? 'Xem trước' : 'Preview'}
         </a>
-        <button onClick={onSave} className={saveBtn + ' !py-2.5'}><Save size={15} /> {lang === 'vi' ? 'Lưu bài viết' : 'Save article'}</button>
+        <button type="button" onClick={onSave} disabled={saving} className={saveBtn + ' !py-2.5'}>
+          <Save size={15} /> {saving ? (lang === 'vi' ? 'Đang lưu…' : 'Saving…') : (lang === 'vi' ? 'Lưu bài viết' : 'Save article')}
+        </button>
       </div>
 
       <div className="mt-6 grid lg:grid-cols-12 gap-6 items-start">
@@ -439,8 +443,8 @@ export default function ArticleEditor({ draft, onChange, onSave, onCancel }: {
             )}
           </section>
 
-          <button onClick={() => { showToast(lang === 'vi' ? 'Nhớ bấm Lưu bài viết (thanh trên cùng) để áp dụng' : 'Press Save (top bar) to apply'); onSave(); }} className={saveBtn + ' w-full justify-center !py-3.5'}>
-            <Save size={16} /> {lang === 'vi' ? 'Lưu bài viết' : 'Save article'}
+          <button type="button" onClick={onSave} disabled={saving} className={saveBtn + ' w-full justify-center !py-3.5'}>
+            <Save size={16} /> {saving ? (lang === 'vi' ? 'Đang lưu…' : 'Saving…') : (lang === 'vi' ? 'Lưu bài viết' : 'Save article')}
           </button>
           <p className="text-center text-[11.5px] text-meta">{lang === 'vi' ? 'Bài mới cần lưu trước khi xem trước có nội dung.' : 'Save a new article before previewing its content.'}</p>
         </div>

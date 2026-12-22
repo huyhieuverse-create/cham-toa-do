@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import { t, loc, CATEGORY_LABELS, TIME_LABELS, COST_LABELS } from '../i18n';
 import type { Article, CategoryKey, CommunityReview, PhotoEssay, FanPost } from '../types';
 import { CATEGORIES, DISTRICTS, COSTS, TIMES } from '../components/FilterBar';
-import { deleteArticle, deleteCommunityReview, deleteEssay, deleteFanPost, exportJSON, fetchAdminQueueData, fetchCloudFbDrafts, fileToCompressedDataUrl, getMergedContributions, getSubmissions, hasLoadedCloudContributions, importJSON, replaceStore, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFbSyncSettings, setFeatured, setSettings, subscribeContribs, updateContributionArticle, upsertArticle, upsertCommunityReview, upsertEssay, upsertFanPost } from '../services/contentStore';
+import { deleteArticle, deleteCommunityReview, deleteEssay, deleteFanPost, exportJSON, fetchAdminQueueData, fetchCloudFbDrafts, fileToCompressedDataUrl, flushCloudPush, getMergedContributions, getSubmissions, hasLoadedCloudContributions, importJSON, replaceStore, resetToSeed, saveFanPosts, setAnnouncement, setContributionStatus, setFbSyncSettings, setFeatured, setSettings, subscribeContribs, updateContributionArticle, upsertArticle, upsertCommunityReview, upsertEssay, upsertFanPost } from '../services/contentStore';
 import type { Contribution } from '../services/contentStore';
 import { FB_PAGE_ID, FB_PAGE_URL, getWebhookEndpointUrl, triggerFacebookSync, type FbDraftRow } from '../services/fbSync';
 import { updateSubmissionStatus } from '../services/supabase';
@@ -56,6 +56,7 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
     }
   };
   const [queueLoading, setQueueLoading] = useState(false);
+  const [savingArticle, setSavingArticle] = useState(false);
   const [editingContribId, setEditingContribId] = useState<string | null>(null);
   const [queueCat, setQueueCat] = useState<'' | CategoryKey>('');
   const [queueSearch, setQueueSearch] = useState('');
@@ -212,27 +213,38 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
 
   const logout = () => { if (cloud) { supaLogout(); return; } setAuthed(false); try { sessionStorage.removeItem('chamtoado.admin'); } catch {} };
   const saveArticle = async () => {
-    if (!draft) return;
+    if (!draft || savingArticle) return;
     if (!draft.title.vi.trim()) { showToast(lang === 'vi' ? 'Nhập tiêu đề tiếng Việt trước' : 'Enter the Vietnamese title first'); return; }
-    const clean: Article = { ...draft, slug: draft.slug || slugify(draft.title.vi), updatedAt: new Date().toLocaleDateString('vi-VN') };
-    if (!clean.heroImage && clean.gallery[0]) clean.heroImage = clean.gallery[0].src;
-    if (!clean.gallery.length && clean.heroImage) clean.gallery = [{ src: clean.heroImage, caption: 'Ảnh bìa' }];
-    upsertArticle(clean); if (clean.featured) setFeatured(clean.id);
-    const pendingId = editingContribId || contribs.find((c) => c.article.id === clean.id && c.status === 'pending')?.id;
-    const fromQueue = !!editingContribId;
-    setEditingContribId(null);
-    if (pendingId) {
-      const ok = await setContributionStatus(pendingId, 'approved');
-      setDraft(null);
-      if (fromQueue) setTab('queue');
-      if (!ok && cloud) {
-        showToast(lang === 'vi' ? 'Đã đăng bài, nhưng cập nhật trạng thái hàng chờ cloud thất bại — thử bấm Tải lại' : 'Published, but cloud queue status update failed');
+    setSavingArticle(true);
+    try {
+      const clean: Article = { ...draft, slug: draft.slug || slugify(draft.title.vi), updatedAt: new Date().toLocaleDateString('vi-VN') };
+      if (!clean.heroImage && clean.gallery[0]) clean.heroImage = clean.gallery[0].src;
+      if (!clean.gallery.length && clean.heroImage) clean.gallery = [{ src: clean.heroImage, caption: 'Ảnh bìa' }];
+      upsertArticle(clean); if (clean.featured) setFeatured(clean.id);
+      const pendingId = editingContribId || contribs.find((c) => c.article.id === clean.id && c.status === 'pending')?.id;
+      const fromQueue = !!editingContribId;
+      setEditingContribId(null);
+      const cloudOk = await flushCloudPush();
+      if (pendingId) {
+        const statusOk = await setContributionStatus(pendingId, 'approved');
+        setDraft(null);
+        if (fromQueue) setTab('queue');
+        if ((!cloudOk || !statusOk) && cloud) {
+          showToast(lang === 'vi' ? 'Đã đăng bài tạm tại máy, nhưng đồng bộ cloud chưa thành công — kiểm tra đăng nhập Admin!' : 'Published locally, cloud sync failed');
+          return;
+        }
+        showToast(lang === 'vi' ? 'Đã duyệt và cập nhật ngay lên trang' : 'Approved and published');
         return;
       }
-      showToast(lang === 'vi' ? 'Đã duyệt và đăng bài lên trang' : 'Approved and published');
-      return;
+      setDraft(null);
+      if (!cloudOk && cloud) {
+        showToast(lang === 'vi' ? 'Đã lưu tạm tại máy, nhưng đồng bộ cloud thất bại — kiểm tra phiên đăng nhập Admin!' : 'Saved locally, cloud sync failed');
+        return;
+      }
+      showToast(lang === 'vi' ? 'Đã lưu & cập nhật ngay lên trang' : 'Saved & updated immediately');
+    } finally {
+      setSavingArticle(false);
     }
-    setDraft(null); showToast(lang === 'vi' ? 'Đã lưu bài viết' : 'Article saved');
   };
   const onCoverFile = async (f: File | undefined) => { if (!f || !draft) return; const url = await fileToCompressedDataUrl(f); setDraft({ ...draft, heroImage: url }); };
   const onFanFile = async (f: File | undefined) => { if (!f || !fanDraft) return; const url = await fileToCompressedDataUrl(f); setFanDraft({ ...fanDraft, image: url }); };
@@ -375,7 +387,8 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                     if (!window.confirm(t(lang, 'confirmDel'))) return;
                     const backup = JSON.parse(JSON.stringify(a));
                     deleteArticle(a.id);
-                    pushAdminUndo(`xoá bài “${a.title.vi}”`, () => upsertArticle(backup));
+                    void flushCloudPush();
+                    pushAdminUndo(`xoá bài “${a.title.vi}”`, () => { upsertArticle(backup); void flushCloudPush(); });
                     showToast(lang === 'vi' ? 'Đã xoá (Ctrl+Z để hoàn tác)' : 'Deleted');
                   }} className="rounded-full border border-line bg-white px-4 py-2 text-[12.5px] font-semibold text-primaryDark hover:border-primaryDark inline-flex items-center gap-1"><Trash2 size={13} />{t(lang, 'del')}</button>
                 </div>
@@ -386,7 +399,7 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
       )}
 
       {tab === 'articles' && draft && (
-        <ArticleEditor draft={draft} onChange={setDraft} onSave={saveArticle} onCancel={() => {
+        <ArticleEditor draft={draft} onChange={setDraft} onSave={saveArticle} saving={savingArticle} onCancel={() => {
           const returnToQueue = !!editingContribId;
           setEditingContribId(null);
           setDraft(null);
@@ -656,7 +669,8 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
             <button onClick={() => {
               const prevSettings = JSON.parse(JSON.stringify(store.settings));
               setSettings(settingsDraft);
-              pushAdminUndo('lưu cài đặt trang chủ', () => { setSettings(prevSettings); setSettingsDraft(prevSettings); });
+              void flushCloudPush();
+              pushAdminUndo('lưu cài đặt trang chủ', () => { setSettings(prevSettings); setSettingsDraft(prevSettings); void flushCloudPush(); });
               showToast(lang === 'vi' ? 'Đã lưu cài đặt trang chủ' : 'Homepage settings saved');
             }} className="inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
           </div>
@@ -813,10 +827,12 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
                               const toPublish = slugTaken ? { ...a, slug: a.slug + '-' + a.id.slice(-4) } : a;
                               const existed = store.articles.find((x) => x.id === toPublish.id);
                               upsertArticle({ ...toPublish, featured: false });
+                              void flushCloudPush();
                               const ok = await setContributionStatus(c.id, 'approved');
                               pushAdminUndo(`duyệt “${a.title.vi}”`, async () => {
                                 if (existed) upsertArticle(JSON.parse(JSON.stringify(existed)));
                                 else deleteArticle(toPublish.id);
+                                void flushCloudPush();
                                 await setContributionStatus(c.id, 'pending');
                               });
                               if (!ok && cloud) {
@@ -937,7 +953,8 @@ export default function Admin({ onExitToPreview }: { onExitToPreview?: () => voi
           <button onClick={() => {
             const prevAnn = { ...store.announcement };
             setAnnouncement(ann);
-            pushAdminUndo('lưu thanh thông báo', () => { setAnnouncement(prevAnn); setAnn(prevAnn); });
+            void flushCloudPush();
+            pushAdminUndo('lưu thanh thông báo', () => { setAnnouncement(prevAnn); setAnn(prevAnn); void flushCloudPush(); });
             showToast(lang === 'vi' ? 'Đã cập nhật thanh thông báo' : 'Announcement updated');
           }} className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary text-white px-6 py-3 text-[13.5px] font-semibold hover:bg-accent"><Save size={15} /> {t(lang, 'save')}</button>
           {ann.enabled && ann.textVi && (

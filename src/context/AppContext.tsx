@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Lang, GalleryImage } from '../types';
-import { getBookmarks, setBookmarks, getStore, subscribe, initCloud } from '../services/contentStore';
+import { getBookmarks, setBookmarks, getStore, subscribe, initCloud, syncFromLocalStorage } from '../services/contentStore';
 import { cloudEnabled, getSession, signIn as supaSignIn, signOut as supaSignOut } from '../services/supabase';
 import type { StoreData } from '../types';
 
@@ -41,6 +41,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => subscribe(() => { setStore(getStore()); setStoreTick((n) => n + 1); }), []);
   useEffect(() => { initCloud(); }, []);
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'chamtoado.store.v1') syncFromLocalStorage();
+    };
+    const onVisible = () => {
+      if (!document.hidden && !window.location.pathname.includes('/admin')) {
+        initCloud();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
   const supaLogin = useCallback(async (email: string, password: string) => {
     const r = await supaSignIn(email, password);
     if (r.ok && r.user) { setSupaUser(r.user); initCloud(); }

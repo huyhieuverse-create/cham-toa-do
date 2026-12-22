@@ -229,6 +229,29 @@ function scheduleCloudPush() {
   window.clearTimeout(pushTimer);
   pushTimer = window.setTimeout(() => { if (cache) pushStoreRow(cache).catch(() => { /* offline/RLS */ }); }, 700);
 }
+/** Immediately flush pending changes to Supabase (no debounce wait). */
+export async function flushCloudPush(): Promise<boolean> {
+  window.clearTimeout(pushTimer);
+  pushTimer = undefined;
+  if (!cloudEnabled()) return true;
+  try {
+    return await pushStoreRow(load());
+  } catch {
+    return false;
+  }
+}
+/** Reload in-memory cache from localStorage (used for cross-tab storage events). */
+export function syncFromLocalStorage(): void {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as StoreData;
+    if (parsed && Array.isArray(parsed.articles) && parsed.articles.length) {
+      cache = migrateStore(parsed);
+      listeners.forEach((l) => l());
+    }
+  } catch { /* ignore */ }
+}
 /** Replace the in-memory store (used when cloud data arrives on boot). */
 export function replaceStore(data: StoreData) {
   cache = migrateStore(JSON.parse(JSON.stringify(data)));
@@ -248,17 +271,21 @@ export function subscribe(l: Listener) { listeners.add(l); return () => { listen
 export function getStore(): StoreData { return load(); }
 
 export function upsertArticle(a: Article) {
-  const s = load(); const i = s.articles.findIndex((x) => x.id === a.id);
-  if (i >= 0) s.articles[i] = a; else s.articles.unshift(a);
-  cache = { ...s }; save();
+  const s = load();
+  const i = s.articles.findIndex((x) => x.id === a.id);
+  const articles = i >= 0 ? s.articles.map((x, idx) => (idx === i ? a : x)) : [a, ...s.articles];
+  cache = { ...s, articles };
+  save();
 }
 export function deleteArticle(id: string) {
   const s = load(); cache = { ...s, articles: s.articles.filter((a) => a.id !== id) }; save();
 }
 export function upsertEssay(e: PhotoEssay) {
-  const s = load(); const i = s.photoEssays.findIndex((x) => x.id === e.id);
-  if (i >= 0) s.photoEssays[i] = e; else s.photoEssays.unshift(e);
-  cache = { ...s }; save();
+  const s = load();
+  const i = s.photoEssays.findIndex((x) => x.id === e.id);
+  const photoEssays = i >= 0 ? s.photoEssays.map((x, idx) => (idx === i ? e : x)) : [e, ...s.photoEssays];
+  cache = { ...s, photoEssays };
+  save();
 }
 export function deleteEssay(id: string) {
   const s = load(); cache = { ...s, photoEssays: s.photoEssays.filter((x) => x.id !== id) }; save();
